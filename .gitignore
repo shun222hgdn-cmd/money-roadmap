@@ -1,0 +1,7 @@
+node_modules
+dist
+*.tsbuildinfo
+# 個人の資産データ・プロフィール（公開リポジトリに含めない）
+private/
+*.backup.json
+money-roadmap-backup-*.json
