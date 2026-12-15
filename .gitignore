@@ -5,3 +5,6 @@ dist
 private/
 *.backup.json
 money-roadmap-backup-*.json
+
+# Supabase 接続先（公開キーのみだが念のため）
+.env.local

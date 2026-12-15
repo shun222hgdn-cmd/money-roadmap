@@ -1,8 +1,9 @@
-import { CalendarRange, House, List, Plus, Settings as Cog } from 'lucide-react'
+import { CalendarRange, Cloud, CloudOff, House, List, LoaderCircle, Plus, Settings as Cog } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ItemForm } from './components/ItemForm'
 import { Modal, cx } from './components/ui'
 import { Home } from './pages/Home'
+import { Login } from './pages/Login'
 import { Months } from './pages/Months'
 import { Records } from './pages/Records'
 import { Settings } from './pages/Settings'
@@ -36,9 +37,16 @@ function useRoute(): Route {
 }
 
 export default function App() {
-  const { data, toasts, saveError } = useStore()
+  const { data, toasts, saveError, auth, sync, syncNow } = useStore()
   const route = useRoute()
   const [adding, setAdding] = useState(false)
+  if (auth === 'checking')
+    return (
+      <div className="flex min-h-dvh items-center justify-center text-slate-400">
+        <LoaderCircle className="animate-spin" />
+      </div>
+    )
+  if (auth === 'signedOut') return <Login />
   if (!data) return <Setup />
   const page = NAV.find((n) => n.route === route)!
 
@@ -48,6 +56,7 @@ export default function App() {
         <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-3">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
           <span className="font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
+          {auth === 'ready' && <SyncBadge state={sync} onRetry={syncNow} />}
           <nav className="ml-auto hidden gap-1 sm:flex">
             {NAV.map((n) => (
               <a key={n.route} href={`#/${n.route}`} className={cx('rounded-xl px-3 py-1.5 text-sm font-medium', route === n.route ? 'bg-navy-800 text-white dark:bg-navy-500' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10')}>
@@ -101,5 +110,20 @@ function Tab({ n, active }: { n: (typeof NAV)[number]; active: boolean }) {
       {n.icon}
       {n.label}
     </a>
+  )
+}
+
+function SyncBadge({ state, onRetry }: { state: 'synced' | 'saving' | 'offline' | 'error'; onRetry: () => void }) {
+  const m = {
+    synced: { icon: <Cloud size={14} />, text: '同期済み', cls: 'text-slate-400' },
+    saving: { icon: <LoaderCircle size={14} className="animate-spin" />, text: '保存中', cls: 'text-slate-400' },
+    offline: { icon: <CloudOff size={14} />, text: 'オフライン', cls: 'text-amber-600' },
+    error: { icon: <CloudOff size={14} />, text: '同期できません（再試行）', cls: 'text-rose-600' },
+  }[state]
+  return (
+    <button onClick={onRetry} className={cx('ml-1 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium', m.cls)} title="今すぐ同期">
+      {m.icon}
+      {m.text}
+    </button>
   )
 }

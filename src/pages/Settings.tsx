@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Upload } from 'lucide-react'
+import { Download, LogOut, RefreshCw, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { BalanceForm } from '../components/BalanceForm'
 import { Button, Card, Field, Modal, MoneyInput, Notice, PageHeader, Segmented } from '../components/ui'
@@ -10,7 +10,8 @@ import { useApp } from '../state/store'
 import { download } from '../utils/download'
 
 export function Settings() {
-  const { data, update, replace, today } = useApp()
+  const { data, update, replace, today, auth, signOut } = useApp()
+  const synced = auth === 'ready'
   const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<AppData | null>(null)
   const [balanceOpen, setBalanceOpen] = useState(false)
@@ -67,7 +68,11 @@ export function Settings() {
       </Card>
 
       <Card title="データ">
-        <Notice tone="warn">データはこの端末のブラウザにだけ保存され、外部には送信しません（暗号化はされていません）。機種変更などに備えて、ときどきバックアップしてください。</Notice>
+        {synced ? (
+          <Notice tone="info">ログインした端末どうしで自動的に同期します。サーバーには、この端末でパスワードを使って暗号化したデータだけを送ります。この端末のブラウザ内には暗号化せずに保存されます。</Notice>
+        ) : (
+          <Notice tone="warn">データはこの端末のブラウザにだけ保存され、外部には送信しません（暗号化はされていません）。機種変更などに備えて、ときどきバックアップしてください。</Notice>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => confirm(`${BACKUP_NOTICE}\n\n書き出しますか？`) && download(`money-roadmap-backup-${today}.json`, exportBackup(data))}>
             <Download size={14} />
@@ -78,11 +83,21 @@ export function Settings() {
             読み込む
           </Button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <Button variant="danger" onClick={() => confirm('すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}>
+          <Button variant="danger" onClick={() => confirm(synced ? 'すべての端末のデータを削除して最初からやり直しますか？（元に戻せません）' : 'すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}>
             初期化
           </Button>
         </div>
       </Card>
+
+      {synced && (
+        <Card title="ログイン">
+          <p className="text-sm text-slate-600 dark:text-slate-300">ログアウトすると、この端末からデータが消えます（ほかの端末とサーバーには残ります）。</p>
+          <Button className="mt-3" onClick={() => confirm('ログアウトしますか？') && void signOut()}>
+            <LogOut size={14} />
+            ログアウト
+          </Button>
+        </Card>
+      )}
 
       <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
         <BalanceForm onDone={() => setBalanceOpen(false)} />

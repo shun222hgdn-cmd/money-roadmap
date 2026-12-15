@@ -6,7 +6,7 @@ import { SCHEMA_VERSION } from '../domain/types'
 import { useStore } from '../state/store'
 
 export function Setup() {
-  const { replace, today } = useStore()
+  const { replace, today, auth } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
   const [manual, setManual] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
@@ -81,7 +81,9 @@ export function Setup() {
           </div>
         </div>
       )}
-      <p className="mt-8 text-center text-xs text-slate-500">データはこのブラウザ内にだけ保存され、外部へは送信されません。</p>
+      <p className="mt-8 text-center text-xs text-slate-500">
+        {auth === 'ready' ? '入力したデータは暗号化して保存し、ログインしたほかの端末にも反映されます。' : 'データはこのブラウザ内にだけ保存され、外部へは送信されません。'}
+      </p>
     </div>
   )
 }

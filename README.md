@@ -3,7 +3,8 @@
 収支を入れると、計画の最終日（例: 2028年2月末）に銀行に残るお金と、目標を残して「あと自由に使えるお金」がわかるシンプルな家計アプリ。
 
 - React + TypeScript + Vite / Tailwind CSS / Recharts / Vitest
-- データはブラウザ内（localStorage）だけに保存。外部送信なし
+- ログインするとスマホとPCで同期（Supabase）。サーバーには端末で暗号化したデータだけを送る
+- 接続先を設定しないビルドでは、端末内（localStorage）だけで動く
 
 ## 起動
 
@@ -11,7 +12,7 @@
 $env:PATH = "$env:USERPROFILE\tools\node;$env:PATH"; cd "$env:USERPROFILE\money-roadmap"; npm run dev
 ```
 
-http://localhost:5190 を開き、最初の画面で「データファイルを読み込む」→ `private/personal.json` を選びます（`private/` は Git 管理外）。
+http://localhost:5190 を開いてログインします。データが空なら「データファイルを読み込む」→ `private/personal.json` を選びます（`private/` は Git 管理外）。
 
 | コマンド | 内容 |
 |---|---|
@@ -38,6 +39,14 @@ http://localhost:5190 を開き、最初の画面で「データファイルを�
 - 「月あたり」の目安は、残りの月数で均等に割った額。途中で残高がマイナスになる場合はそれを超えない額にします
 - **残高を合わせる**: 予定がずれたら、銀行アプリの残高を入れるだけで、そこから先を計算し直します。合わせた日より前の収支は残高に含まれているものとして数えません
 
+## 同期のしくみ
+
+- Supabase プロジェクト `money-roadmap`（東京）。テーブルは `supabase/schema.sql`、1ユーザー1行で、RLS により本人しか読み書きできない。新規登録は無効（ユーザーは管理画面で作る）
+- ログイン ID は `ID@money-roadmap.invalid` に変換してメール認証に使う
+- データ全体を、ログインのパスワードから作った鍵（PBKDF2 → AES-GCM）で暗号化してから保存する。**パスワードを変えると、前のデータは読めなくなる**（変える前にバックアップを書き出し、変えたあと読み込む）
+- 編集すると約0.7秒後に送信。画面に戻ったとき・オンラインに戻ったとき・1分ごとにほかの端末の変更を取り込む。両方の端末で同時に変更した場合は、あとから変更した方が残る
+- 接続先はビルド時の `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`（ローカルは `.env.local`、公開版は GitHub Actions の Variables）
+
 ## 画面
 
 - **ホーム**: あと自由に使えるお金、最終日の予測残高と目標、いまの残高、今月の収支（固定／変動）、残高の推移グラフ
@@ -51,6 +60,7 @@ http://localhost:5190 を開き、最初の画面で「データファイルを�
 src/domain/engine.ts   計算（UI非依存）
 src/domain/types.ts    データの形（固定 FixedItem / 変動 VariableItem）
 src/domain/backup.ts   バックアップの読み書き
+src/sync/              同期（暗号化・Supabase 通信・突き合わせ）
 src/pages/             ホーム・収支・月ごと・設定・初回
 tests/engine.test.ts   計算のテスト（private/personal.json があれば実データの検算も）
 ```
