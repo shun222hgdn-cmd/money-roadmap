@@ -51,10 +51,7 @@ export function Settings() {
       </Card>
 
       <Card title="表示">
-        <Field label="名前">
-          <input className="field" value={data.name} onChange={(e) => update((d) => ({ ...d, name: e.target.value }))} />
-        </Field>
-        <div className="mt-3">
+        <div>
           <Segmented
             value={data.theme}
             onChange={(v) => update((d) => ({ ...d, theme: v }))}

@@ -14,6 +14,8 @@ export function migrate<T>(d: T): T {
   if (!x || typeof x !== 'object') return d
   if (x.schemaVersion === 2) x.schemaVersion = SCHEMA_VERSION
   x.cardBills ??= {}
+  // 名前は使わない・保存しない（個人情報を減らす）
+  x.name = ''
   x.theme ??= 'system'
   for (const f of x.fixed ?? []) f.overrides ??= {}
   return d

@@ -9,7 +9,7 @@ function sample(): AppData {
   return {
     schemaVersion: 3,
     cardBills: {},
-    name: 'テスト',
+    name: '',
     balance: { date: '2027-01-10', bank: 100000, cardUnpaid: 10000, setAt: '2027-01-10T03:00:00.000Z' },
     plan: { endDate: '2027-06-30', target: 50000 },
     fixed: [

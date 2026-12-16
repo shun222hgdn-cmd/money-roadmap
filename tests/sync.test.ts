@@ -170,3 +170,18 @@ describe('2台での同期', () => {
     expect(phone.meta.dirty).toBe(false)
   })
 })
+
+describe('名前を消す', () => {
+  it('サーバーに名前入りのデータが残っていたら、消した状態で保存し直す', async () => {
+    const srv = server()
+    const pc = device(srv)
+    pc.edit(1, '2026-12-16T01:00:00.000Z')
+    // 以前の版が名前入りで保存していた状態を作る
+    await srv.push(`enc:${JSON.stringify({ ...pc.data, name: 'テスト 太郎' })}`, 0)
+    const phone = device(srv)
+    await phone.sync()
+    expect(phone.data?.name).toBe('')
+    expect(srv.row?.payload).not.toContain('テスト 太郎')
+    expect(srv.row?.version).toBe(2)
+  })
+})

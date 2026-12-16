@@ -25,8 +25,11 @@ export async function syncOnce(x: SyncDeps): Promise<void> {
     const local = x.getLocal()
     const row = await x.pull()
     let remote: AppData | null = null
+    let stale = false // サーバーの中身が古い形式（名前入りなど）で、送り直しが必要
     if (row) {
-      remote = migrate(JSON.parse(await x.decrypt(row.payload)) as AppData)
+      const raw = JSON.parse(await x.decrypt(row.payload)) as AppData
+      stale = Boolean(raw.name)
+      remote = migrate(raw)
       if (validateData(remote).length) throw new Error('invalid remote data')
     }
     const version = row?.version ?? 0
@@ -46,13 +49,14 @@ export async function syncOnce(x: SyncDeps): Promise<void> {
     if (pick === 'remote') {
       if (JSON.stringify(remote) !== JSON.stringify(local)) x.setLocal(remote)
       x.setMeta({ version, dirty: false })
-      return
+      if (!stale) return
     }
-    // 手元を送る
+    // 手元を送る（サーバーの古い形式を上書きする場合も）
+    const send = pick === 'remote' ? remote! : local!
     x.onSaving?.()
-    const r = await x.push(await x.encrypt(JSON.stringify(local)), version)
+    const r = await x.push(await x.encrypt(JSON.stringify(send)), version)
     if (r === 'ok') {
-      const changed = x.getLocal() !== local
+      const changed = x.getLocal() !== send
       x.setMeta({ version: version + 1, dirty: changed })
       if (!changed) return
     }
