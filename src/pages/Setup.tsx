@@ -2,6 +2,7 @@ import { FileJson, PenLine } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button, Field, MoneyInput, Notice } from '../components/ui'
 import { importJson } from '../domain/backup'
+import { addMonths, monthOf } from '../domain/dates'
 import { SCHEMA_VERSION } from '../domain/types'
 import { useStore } from '../state/store'
 
@@ -30,10 +31,11 @@ export function Setup() {
       {
         schemaVersion: SCHEMA_VERSION,
         name: '',
-        balance: { date: today, bank, cardUnpaid: card ?? 0, setAt: now },
+        balance: { date: today, bank, cardUnpaid: 0, setAt: now },
         plan: { endDate, target },
         fixed: [],
         variable: [],
+        cardBills: card ? { [addMonths(monthOf(today), -1)]: card } : {},
         theme: 'system',
         updatedAt: now,
       },
@@ -70,7 +72,7 @@ export function Setup() {
       ) : (
         <div className="card space-y-4 p-5">
           <Field label="いまの銀行残高"><MoneyInput value={bank} onChange={setBank} autoFocus /></Field>
-          <Field label="まだ引き落とされていないカードの請求（任意）"><MoneyInput value={card} onChange={setCard} /></Field>
+          <Field label="今月末に引き落とされるカード代（任意）" hint="先月のカード利用分"><MoneyInput value={card} onChange={setCard} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="最終日"><input type="date" className="field" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Field>
             <Field label="最終日に残したい金額"><MoneyInput value={target} onChange={setTarget} /></Field>

@@ -66,7 +66,7 @@ function FixedList({ kind, items, onEdit, onAdd }: { kind: Kind; items: FixedIte
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{f.name}</div>
                   <div className="text-xs text-slate-500">
-                    毎月{f.day >= 31 ? '末' : `${f.day}日`}・{formatMonthJa(f.startMonth)}〜{f.endMonth ? formatMonthJa(f.endMonth) : 'ずっと'}
+                    {f.payment === 'card' ? 'カード（翌月末に引落）' : `毎月${f.day >= 31 ? '末' : `${f.day}日`}`}・{formatMonthJa(f.startMonth)}〜{f.endMonth ? formatMonthJa(f.endMonth) : 'ずっと'}
                   </div>
                 </div>
                 <span className={cx('num font-semibold', kind === 'income' && 'text-emerald-600 dark:text-emerald-400')}>
@@ -83,15 +83,15 @@ function FixedList({ kind, items, onEdit, onAdd }: { kind: Kind; items: FixedIte
 }
 
 function VariableList({ kind, items, today, onEdit, onAdd }: { kind: Kind; items: VariableItem[]; today: string; onEdit: (i: VariableItem) => void; onAdd: () => void }) {
-  const planned = items.filter((v) => !v.done).sort((a, b) => (a.date < b.date ? -1 : 1))
-  const done = items.filter((v) => v.done).sort((a, b) => (a.date > b.date ? -1 : 1))
+  const planned = items.filter((v) => v.date > today).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const done = items.filter((v) => v.date <= today).sort((a, b) => (a.date > b.date ? -1 : 1))
   const row = (v: VariableItem) => (
     <li key={v.id}>
       <button onClick={() => onEdit(v)} className="flex w-full items-center gap-3 py-2.5 text-left">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
             {v.name}
-            {!v.done && <Pill className={v.date < today ? '!bg-amber-100 !text-amber-800' : ''}>{v.date < today ? '予定・日付が過ぎています' : '予定'}</Pill>}
+            {v.payment === 'card' && <Pill>カード</Pill>}
           </div>
           <div className="truncate text-xs text-slate-500">
             {formatDateJa(v.date)}
@@ -116,7 +116,7 @@ function VariableList({ kind, items, today, onEdit, onAdd }: { kind: Kind; items
       )}
       {done.length > 0 && (
         <>
-          <div className="text-xs font-semibold text-slate-500">記録（済み）</div>
+          <div className="text-xs font-semibold text-slate-500">記録</div>
           <ul className="divide-y divide-slate-100 dark:divide-white/5">{done.slice(0, 50).map(row)}</ul>
         </>
       )}

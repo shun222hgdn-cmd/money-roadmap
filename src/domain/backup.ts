@@ -8,6 +8,17 @@ export function exportBackup(data: AppData): string {
   return JSON.stringify({ format: 'money-roadmap', notice: BACKUP_NOTICE, data }, null, 2)
 }
 
+/** 古い形式のデータを今の形式にする（中身は消さない） */
+export function migrate<T>(d: T): T {
+  const x = d as unknown as AppData
+  if (!x || typeof x !== 'object') return d
+  if (x.schemaVersion === 2) x.schemaVersion = SCHEMA_VERSION
+  x.cardBills ??= {}
+  x.theme ??= 'system'
+  for (const f of x.fixed ?? []) f.overrides ??= {}
+  return d
+}
+
 export function validateData(d: unknown): string[] {
   const x = d as AppData
   const e: string[] = []
@@ -37,10 +48,8 @@ export function importJson(text: string): { ok: true; data: AppData } | { ok: fa
   } catch {
     return { ok: false, errors: ['JSONとして読み込めませんでした'] }
   }
-  const data = (obj?.format === 'money-roadmap' ? obj.data : obj) as AppData
+  const data = migrate((obj?.format === 'money-roadmap' ? obj.data : obj) as AppData)
   const errors = validateData(data)
   if (errors.length) return { ok: false, errors }
-  for (const f of data.fixed) f.overrides ??= {}
-  data.theme ??= 'system'
   return { ok: true, data }
 }

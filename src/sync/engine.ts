@@ -1,4 +1,4 @@
-import { validateData } from '../domain/backup'
+import { migrate, validateData } from '../domain/backup'
 import type { AppData } from '../domain/types'
 import { choose } from './merge'
 
@@ -26,7 +26,7 @@ export async function syncOnce(x: SyncDeps): Promise<void> {
     const row = await x.pull()
     let remote: AppData | null = null
     if (row) {
-      remote = JSON.parse(await x.decrypt(row.payload)) as AppData
+      remote = migrate(JSON.parse(await x.decrypt(row.payload)) as AppData)
       if (validateData(remote).length) throw new Error('invalid remote data')
     }
     const version = row?.version ?? 0

@@ -6,9 +6,16 @@ import type { ISODate, YearMonth } from './dates'
  * - 変動: 1回だけの収入・支出（日々の出費、臨時収入、返済、旅行など）。予定も記録できる
  */
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export type Kind = 'income' | 'expense'
+
+/**
+ * 支出の払い方。
+ * - bank: 現金・銀行（PayPay など即時出金を含む）。その日に銀行残高から引く
+ * - card: クレジットカード。1日〜末日の利用分を翌月末に銀行から引く（利用日には引かない）
+ */
+export type Payment = 'bank' | 'card'
 
 export interface FixedItem {
   id: string
@@ -23,6 +30,8 @@ export interface FixedItem {
   endMonth?: YearMonth
   /** 月ごとの例外。数値=その月だけ金額変更、null=その月はなし */
   overrides: Record<YearMonth, number | null>
+  /** 支出の払い方（なし=現金・銀行） */
+  payment?: Payment
 }
 
 export interface VariableItem {
@@ -34,6 +43,8 @@ export interface VariableItem {
   /** false=予定、true=済み（記録） */
   done: boolean
   memo?: string
+  /** 支出の払い方（なし=現金・銀行） */
+  payment?: Payment
   createdAt: string
 }
 
@@ -41,7 +52,7 @@ export interface VariableItem {
 export interface BalancePoint {
   date: ISODate
   bank: number
-  /** 未払いのカード請求（銀行からまだ引かれていない分） */
+  /** 旧形式の名残（カード未払い）。いまはカードの引き落としを月ごとに計算するので 0 */
   cardUnpaid: number
   /** 設定した時刻（同じ日の記録が残高に含まれるかの判定に使う） */
   setAt: string
@@ -59,6 +70,8 @@ export interface AppData {
   plan: Plan
   fixed: FixedItem[]
   variable: VariableItem[]
+  /** カード引き落とし額の手入力（キー=利用月、値=翌月末に引かれる額）。なければ登録したカード利用の合計 */
+  cardBills: Record<YearMonth, number>
   theme: 'system' | 'light' | 'dark'
   updatedAt: string
 }

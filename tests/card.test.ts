@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest'
+import { migrate } from '../src/domain/backup'
+import { forecast } from '../src/domain/engine'
+import type { AppData, FixedItem, VariableItem } from '../src/domain/types'
+
+// 仕様と同じ形の架空データ（12月末に残高を合わせ、2027/1〜2028/2。金額は実データではない）
+function spec(): AppData {
+  const f = (id: string, name: string, kind: 'income' | 'expense', amount: number, day: number, startMonth: string, endMonth?: string, payment?: 'card'): FixedItem => ({
+    id, name, kind, amount, day, startMonth, endMonth, overrides: {}, payment,
+  })
+  const v = (id: string, name: string, kind: 'income' | 'expense', amount: number, date: string): VariableItem => ({
+    id, name, kind, amount, date, done: false, createdAt: '2026-12-01T00:00:00.000Z',
+  })
+  return {
+    schemaVersion: 3,
+    name: '',
+    balance: { date: '2026-12-31', bank: 120000, cardUnpaid: 0, setAt: '2026-12-31T00:00:00.000Z' },
+    plan: { endDate: '2028-02-29', target: 100000 },
+    fixed: [
+      f('job1', 'バイト代', 'income', 30000, 15, '2027-01', '2027-07'),
+      f('job2', 'バイト代', 'income', 60000, 15, '2027-08', '2028-02'),
+      f('allow', 'お小遣い', 'income', 5000, 1, '2027-01'),
+      f('gymaid', '補助', 'income', 8000, 1, '2027-01', '2027-03'),
+      f('sub1', 'サブスクA', 'expense', 1000, 1, '2027-01', undefined, 'card'),
+      f('sub2', 'サブスクB', 'expense', 1000, 1, '2027-01', undefined, 'card'),
+      f('nisa', '積立', 'expense', 10000, 1, '2027-01', undefined, 'card'),
+      f('gym', 'ジム', 'expense', 5000, 31, '2027-01', '2027-02'),
+    ],
+    variable: [v('support', '臨時収入', 'income', 50000, '2027-07-05'), v('repay', '返済', 'expense', 200000, '2027-12-31')],
+    cardBills: {},
+    theme: 'system',
+    updatedAt: '2026-12-17T00:00:00.000Z',
+  }
+}
+const TODAY = '2026-12-17'
+const add = (d: AppData, v: Partial<VariableItem>): AppData => ({
+  ...d,
+  variable: [...d.variable, { id: Math.random().toString(36), name: '', kind: 'expense', amount: 0, date: '2027-01-01', done: true, createdAt: '2026-12-17T00:00:00.000Z', ...v } as VariableItem],
+})
+
+describe('仕様の確認ケース', () => {
+  const base = forecast(spec(), TODAY)
+
+  it('1/10 にカードで5,000円 → 利用日は減らず、2月末に5,000円減る', () => {
+    const fc = forecast(add(spec(), { kind: 'expense', amount: 5000, date: '2027-01-10', payment: 'card' }), TODAY)
+    expect(fc.balanceAt('2027-01-10')).toBe(base.balanceAt('2027-01-10'))
+    expect(fc.balanceAt('2027-01-31')).toBe(base.balanceAt('2027-01-31'))
+    expect(fc.balanceAt('2027-02-27')).toBe(base.balanceAt('2027-02-27'))
+    expect(fc.balanceAt('2027-02-28')).toBe(base.balanceAt('2027-02-28') - 5000)
+    expect(fc.bill('2027-01').amount).toBe(12000 + 5000) // 毎月のカード払い 12,000 + 5,000
+    expect(fc.final).toBe(base.final - 5000) // 二重に引かれない
+  })
+
+  it('1/15 に現金で3,000円 → 1/15 に3,000円減る', () => {
+    const fc = forecast(add(spec(), { kind: 'expense', amount: 3000, date: '2027-01-15' }), TODAY)
+    expect(fc.balanceAt('2027-01-14')).toBe(base.balanceAt('2027-01-14'))
+    expect(fc.balanceAt('2027-01-15')).toBe(base.balanceAt('2027-01-15') - 3000)
+    expect(fc.final).toBe(base.final - 3000)
+  })
+
+  it('1/20 に現金10,000円を銀行に入金 → 同日に10,000円増える', () => {
+    const fc = forecast(add(spec(), { kind: 'income', amount: 10000, date: '2027-01-20', name: '現金を入金' }), TODAY)
+    expect(fc.balanceAt('2027-01-19')).toBe(base.balanceAt('2027-01-19'))
+    expect(fc.balanceAt('2027-01-20')).toBe(base.balanceAt('2027-01-20') + 10000)
+  })
+
+  it('予定の給与を実際の額（5,000円少ない）に変更 → 予測が5,000円減る（二重計上しない）', () => {
+    const d = spec()
+    d.fixed[0].overrides['2027-01'] = 25000
+    const fc = forecast(d, TODAY)
+    expect(fc.final).toBe(base.final - 5000)
+    expect(fc.months.find((m) => m.month === '2027-01')!.fixedIncome).toBe(25000 + 13000)
+  })
+
+  it('2027年12月の返済が反映される', () => {
+    const d = spec()
+    const without = forecast({ ...d, variable: d.variable.filter((v) => v.id !== 'repay') }, TODAY)
+    expect(without.balanceAt('2027-12-31') - base.balanceAt('2027-12-31')).toBe(200000)
+    expect(base.balanceAt('2027-12-30') - base.balanceAt('2027-12-31')).toBeGreaterThanOrEqual(200000)
+  })
+
+  it('12月のカード利用分を1月末の引き落とし額として設定できる', () => {
+    const d = spec()
+    d.cardBills['2026-12'] = 30000
+    const fc = forecast(d, TODAY)
+    expect(fc.bill('2026-12')).toMatchObject({ date: '2027-01-31', amount: 30000, manual: true })
+    expect(fc.balanceAt('2027-01-30')).toBe(base.balanceAt('2027-01-30'))
+    expect(fc.balanceAt('2027-01-31')).toBe(base.balanceAt('2027-01-31') - 30000)
+  })
+
+  it('カード代はサブスク・NISAが翌月末に引かれ、2月利用分は最終日時点で未払い', () => {
+    // 1月末: カード代なし（12月利用0）。2月末: 1月利用分 12,000
+    expect(base.months.find((m) => m.month === '2027-01')!.cardBill).toBe(0)
+    expect(base.months.find((m) => m.month === '2027-02')!.cardBill).toBe(12000)
+    expect(base.unpaidAtEnd).toBe(12000) // 2028年2月利用分は3月末に引かれる
+  })
+
+  it('期間全体の数字（手計算と一致）', () => {
+    // 収入: バイト 30,000×7 + 60,000×7 = 630,000 / お小遣い 5,000×14 = 70,000 / 補助 24,000 / 臨時 50,000
+    // 支出(銀行): ジム 10,000 / 返済 200,000 / カード 12,000×13（1月〜2028年1月利用分）= 156,000
+    const expected = 120000 + 630000 + 70000 + 24000 + 50000 - 10000 - 200000 - 156000
+    expect(base.final).toBe(expected) // 528,000
+    expect(base.margin).toBe(expected - 100000)
+    expect(base.lowest.balance).toBeGreaterThanOrEqual(0)
+  })
+
+  it('将来マイナスになる日を見つける', () => {
+    const fc = forecast(add(spec(), { kind: 'expense', amount: 400000, date: '2027-02-01' }), TODAY)
+    expect(fc.lowest.balance).toBeLessThan(0)
+  })
+})
+
+describe('旧形式（v2）のデータ', () => {
+  it('消さずに今の形式へ移す', () => {
+    const old = { ...spec(), schemaVersion: 2 } as Partial<AppData>
+    delete old.cardBills
+    const d = migrate(old as AppData)
+    expect(d.schemaVersion).toBe(3)
+    expect(d.cardBills).toEqual({})
+    expect(d.fixed).toHaveLength(8)
+  })
+})

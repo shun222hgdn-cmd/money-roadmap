@@ -1,5 +1,5 @@
 /** 端末内の保存（localStorage）。同期するときもここが手元のコピーになる */
-import { validateData } from '../domain/backup'
+import { migrate, validateData } from '../domain/backup'
 import type { AppData } from '../domain/types'
 
 const KEY = 'money-roadmap:data:v2'
@@ -25,7 +25,7 @@ const read = <T,>(k: string): T | null => {
 
 export const storage = {
   load(): AppData | null {
-    const d = read<AppData>(KEY)
+    const d = migrate(read<AppData>(KEY))
     return d && !validateData(d).length ? d : null
   },
   save(d: AppData) {

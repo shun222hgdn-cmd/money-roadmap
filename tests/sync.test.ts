@@ -79,6 +79,7 @@ function device(srv: ReturnType<typeof server>) {
         plan: { endDate: '2028-02-29', target: 100000 },
         fixed: [],
         variable: [],
+        cardBills: {},
         theme: 'system',
         updatedAt: at,
       }

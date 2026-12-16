@@ -3,16 +3,16 @@ import { useState } from 'react'
 import { monthOf } from '../domain/dates'
 import { forecast, uid, validateItem } from '../domain/engine'
 import { signedYen, yen } from '../domain/money'
-import type { FixedItem, Kind, VariableItem } from '../domain/types'
+import type { FixedItem, Kind, Payment, VariableItem } from '../domain/types'
 import { useApp } from '../state/store'
-import { Button, Field, MoneyInput, Segmented, Toggle, cx } from './ui'
+import { Button, Field, MoneyInput, Segmented, cx } from './ui'
 
 export type FormTarget =
   | { type: 'fixed'; item?: FixedItem; kind?: Kind }
   | { type: 'variable'; item?: VariableItem; kind?: Kind; date?: string }
 
 const SUGGEST: Record<'fixed' | 'variable', Record<Kind, string[]>> = {
-  variable: { expense: ['食費', 'カフェ', '交通費', '遊び', '買い物', 'プレゼント', '就活'], income: ['臨時収入', '親から', '立替の精算'] },
+  variable: { expense: ['食費', 'カフェ', '交通費', '遊び', '買い物', 'プレゼント', '就活'], income: ['現金を入金', '臨時収入', '親から'] },
   fixed: { expense: ['サブスク', 'ジム', 'スマホ代', '積立NISA'], income: ['アルバイト代', 'お小遣い'] },
 }
 
@@ -27,10 +27,9 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
   // 変動
   const vi = target.type === 'variable' ? target.item : undefined
   const [date, setDate] = useState(vi?.date ?? (target.type === 'variable' ? target.date : undefined) ?? today)
-  const [memo, setMemo] = useState(vi?.memo ?? '')
-  // 済み/予定: 触っていなければ日付で自動（今日以前=済み）
-  const [doneTouched, setDoneTouched] = useState<boolean | null>(vi ? vi.done : null)
-  const done = doneTouched ?? date <= today
+  const [payment, setPayment] = useState<Payment>(target.item?.payment ?? 'bank')
+  // 今日以前の日付=実際の記録、未来=予定（計算はどちらも同じ）
+  const done = date <= today
   // 固定
   const fi = target.type === 'fixed' ? target.item : undefined
   const [day, setDay] = useState(fi?.day ?? 1)
@@ -38,15 +37,19 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
   const [end, setEnd] = useState(fi?.endMonth ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
+  // 変動はメモが空でもよい（一覧では「支出」「収入」と表示）
+  const label = name.trim() || (type === 'variable' ? (kind === 'expense' ? '支出' : '収入') : '')
+  const pay = kind === 'expense' && payment === 'card' ? ('card' as const) : undefined
   const build = (): { fixed?: FixedItem; variable?: VariableItem } | null => {
-    if (amount === null || amount <= 0 || !name.trim()) return null
+    if (amount === null || amount <= 0 || !label) return null
     if (type === 'fixed')
       return {
         fixed: {
           id: fi?.id ?? uid(),
-          name: name.trim(),
+          name: label,
           kind,
           amount,
+          payment: pay,
           day: Math.min(31, Math.max(1, day || 1)),
           startMonth: start,
           endMonth: end || undefined,
@@ -56,12 +59,13 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
     return {
       variable: {
         id: vi?.id ?? uid(),
-        name: name.trim(),
+        name: label,
         kind,
         amount,
         date,
         done,
-        memo: memo.trim() || undefined,
+        memo: vi?.memo,
+        payment: pay,
         createdAt: vi?.createdAt ?? new Date().toISOString(),
       },
     }
@@ -79,7 +83,7 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
   const delta = after ? after.final - fc.final : 0
 
   const save = () => {
-    const e = validateItem({ name, amount })
+    const e = validateItem({ name: label, amount })
     if (type === 'fixed' && end && end < start) e.end = '終わりの月は始まりの月以降にしてください'
     setErrors(e)
     if (Object.keys(e).length || !built) return
@@ -119,7 +123,31 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
         <MoneyInput value={amount} onChange={setAmount} autoFocus={!editing} className="[&_input]:py-3.5 [&_input]:text-2xl [&_input]:font-bold" />
       </Field>
 
-      <Field label="名前" error={errors.name}>
+      {kind === 'expense' && (
+        <div>
+          <div className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">支払い方法</div>
+          <Segmented
+            value={payment}
+            onChange={setPayment}
+            size="sm"
+            options={[
+              { value: 'bank', label: '現金・銀行' },
+              { value: 'card', label: 'クレジットカード' },
+            ]}
+          />
+          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {payment === 'card' ? '利用日には銀行から引かず、その月の分を翌月末にまとめて引きます' : 'その日に銀行残高から引きます（PayPayなども）'}
+          </div>
+        </div>
+      )}
+
+      {type === 'variable' && (
+        <Field label="日付">
+          <input type="date" className="field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        </Field>
+      )}
+
+      <Field label={type === 'variable' ? 'メモ（任意）' : '名前'} error={errors.name}>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
         <div className="mt-2 flex flex-wrap gap-1.5">
           {SUGGEST[type][kind].map((s) => (
@@ -138,21 +166,7 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
         </div>
       </Field>
 
-      {type === 'variable' ? (
-        <>
-          <div className="grid grid-cols-2 items-end gap-3">
-            <Field label="日付">
-              <input type="date" className="field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-            </Field>
-            <div className="pb-1.5">
-              <Toggle checked={done} onChange={setDoneTouched} label={done ? '済み' : '予定'} />
-            </div>
-          </div>
-          <Field label="メモ（任意）">
-            <input className="field" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={100} />
-          </Field>
-        </>
-      ) : (
+      {type === 'fixed' && (
         <div className="grid grid-cols-3 gap-3">
           <Field label="毎月の日" hint="31=月末">
             <input type="number" min={1} max={31} className="field" value={day} onChange={(e) => setDay(Number(e.target.value))} />
