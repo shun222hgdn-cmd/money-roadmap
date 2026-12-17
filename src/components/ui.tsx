@@ -7,7 +7,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 export function Card({ children, className, title, action, icon }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <section className={cx('card p-4 sm:p-5', className)}>
+    <section className={cx('card p-4', className)}>
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
@@ -26,7 +26,7 @@ export function PageHeader({ title, sub, action }: { title: string; sub?: ReactN
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[22px] font-bold tracking-tight text-navy-900 sm:text-2xl dark:text-white">{title}</h1>
+        <h1 className="text-[22px] font-bold tracking-tight text-navy-900 dark:text-white">{title}</h1>
         {sub && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{sub}</p>}
       </div>
       {action}
@@ -44,7 +44,7 @@ export function Stat({ label, value, sub, tone, signed }: { label: ReactNode; va
   return (
     <div className="min-w-0">
       <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
-      <div className={cx('mt-1 truncate text-lg font-semibold sm:text-xl', color)}>
+      <div className={cx('mt-1 truncate text-lg font-semibold', color)}>
         <Money value={value} signed={signed} />
       </div>
       {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
@@ -213,7 +213,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
 }
 
 /** モバイルでは下から出るシート、PCでは中央のダイアログ */
-export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const id = useId()
   useEffect(() => {
     if (!open) return
@@ -228,11 +228,11 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={id}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={cx('relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-[#111a2c]', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
-        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 sm:hidden dark:bg-white/20" />
-        <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-2 sm:pt-5">
+      <div className={cx('relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-[#111a2c]', 'max-w-md')}>
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
+        <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-2">
           <h2 id={id} className="text-lg font-bold text-navy-900 dark:text-white">
             {title}
           </h2>

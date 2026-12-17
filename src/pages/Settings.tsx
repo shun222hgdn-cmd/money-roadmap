@@ -29,7 +29,7 @@ export function Settings() {
       <PageHeader title="設定" />
 
       <Card title="目標">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <Field label="最終日に銀行に残したい金額">
             <MoneyInput value={data.plan.target} onChange={(v) => v !== null && update((d) => ({ ...d, plan: { ...d.plan, target: v } }))} />
           </Field>

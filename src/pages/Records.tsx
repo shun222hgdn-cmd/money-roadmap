@@ -33,7 +33,7 @@ export function Records() {
         ]}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         {(['expense', 'income'] as Kind[]).map((kind) =>
           tab === 'fixed' ? (
             <FixedList key={kind} kind={kind} items={data.fixed.filter((f) => f.kind === kind)} onEdit={(item) => setForm({ type: 'fixed', item })} onAdd={() => setForm({ type: 'fixed', kind })} />

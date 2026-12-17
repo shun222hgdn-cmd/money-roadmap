@@ -53,32 +53,21 @@ export default function App() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[#f6f8fb]/85 backdrop-blur dark:border-white/5 dark:bg-[#0b1220]/85">
-        <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-3">
+        <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
           <span className="font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
           {auth === 'ready' && <SyncBadge state={sync} onRetry={syncNow} />}
-          <nav className="ml-auto hidden gap-1 sm:flex">
-            {NAV.map((n) => (
-              <a key={n.route} href={`#/${n.route}`} className={cx('rounded-xl px-3 py-1.5 text-sm font-medium', route === n.route ? 'bg-navy-800 text-white dark:bg-navy-500' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10')}>
-                {n.label}
-              </a>
-            ))}
-            <button onClick={() => setAdding(true)} className="ml-2 inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-500">
-              <Plus size={16} />
-              追加
-            </button>
-          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pt-5 pb-32 sm:pb-12">
+      <main className="mx-auto max-w-md px-4 pt-5 pb-32">
         {saveError && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">保存に失敗しました。バックアップを書き出してください。</div>}
         {page.page()}
       </main>
 
-      {/* スマホ: 片手で押せる下部タブと追加ボタン */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur sm:hidden dark:border-white/5 dark:bg-[#0d1626]/95">
-        <div className="grid grid-cols-5 items-end px-2">
+      {/* 下部タブと追加ボタン（PCも同じ） */}
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur dark:border-white/5 dark:bg-[#0d1626]/95">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2">
           {NAV.slice(0, 2).map((n) => <Tab key={n.route} n={n} active={route === n.route} />)}
           <div className="flex justify-center">
             <button onClick={() => setAdding(true)} aria-label="収支を追加" className="-mt-6 mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 active:scale-95">
@@ -93,7 +82,7 @@ export default function App() {
         {adding && <ItemForm target={{ type: 'variable' }} onDone={() => setAdding(false)} />}
       </Modal>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 sm:bottom-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2">
         {toasts.map((t) => (
           <div key={t.id} role="status" className="rounded-full bg-navy-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-navy-600">
             {t.text}
