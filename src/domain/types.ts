@@ -6,7 +6,7 @@ import type { ISODate, YearMonth } from './dates'
  * - 変動: 1回だけの収入・支出（日々の出費、臨時収入、返済、旅行など）。予定も記録できる
  */
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 export type Kind = 'income' | 'expense'
 

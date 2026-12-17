@@ -1,6 +1,6 @@
 /** バックアップ（JSON）の書き出し・読み込み */
 import { decrypt, deriveKey, encrypt } from '../sync/crypto'
-import { isValidDate, isValidMonth } from './dates'
+import { addMonths, isValidDate, isValidMonth, monthOf } from './dates'
 import { buildEntries } from './engine'
 import { SCHEMA_VERSION, type AppData } from './types'
 
@@ -22,9 +22,23 @@ export function migrate<T>(d: T): T {
     for (const e of buildEntries({ ...x, cardExtra: {} })) if (e.card) used.set(e.date.slice(0, 7), (used.get(e.date.slice(0, 7)) ?? 0) - e.signed)
     for (const [m, v] of Object.entries(old)) if (v - (used.get(m) ?? 0) !== 0) x.cardExtra[m] = v - (used.get(m) ?? 0)
     delete (x as unknown as { cardBills?: unknown }).cardBills
+    // used は前月分の固定カードもふくめて数えたので、v5 の調整は不要
     x.schemaVersion = SCHEMA_VERSION
   }
   x.cardExtra ??= {}
+  if (x.schemaVersion === 4) {
+    // v5: カード払いの固定費を前月の利用分からも数える。前月分を手入力していたら、合計額が変わらないよう差を減らす
+    const prev = addMonths(monthOf(x.balance.date), -1)
+    if (x.cardExtra[prev] !== undefined) {
+      const fixedSum = buildEntries(x)
+        .filter((e) => e.card && e.type === 'fixed' && monthOf(e.date) === prev)
+        .reduce((t, e) => t - e.signed, 0)
+      const v = x.cardExtra[prev] - fixedSum
+      if (v === 0) delete x.cardExtra[prev]
+      else x.cardExtra[prev] = v
+    }
+    x.schemaVersion = SCHEMA_VERSION
+  }
   // 名前は使わない・保存しない（個人情報を減らす）
   x.name = ''
   x.theme ??= 'system'
