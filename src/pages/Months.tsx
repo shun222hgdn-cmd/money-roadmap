@@ -159,6 +159,17 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
   const [date, setDate] = useState(defaultDate)
   const [fix, setFix] = useState<number | null>(null)
   const [openFixed, setOpenFixed] = useState(false)
+  const [fName, setFName] = useState('')
+  const [fAmount, setFAmount] = useState<number | null>(null)
+  const addFixed = () => {
+    if (!fAmount || fAmount <= 0 || !fName.trim()) return
+    update((d) => ({
+      ...d,
+      fixed: [...d.fixed, { id: uid(), name: fName.trim(), kind: 'expense', amount: fAmount, day: 1, startMonth: usage, overrides: {}, payment: 'card' }],
+    }), `固定のカードに「${fName.trim()}」を追加しました（${formatMonthJa(usage)}から毎月）`)
+    setFName('')
+    setFAmount(null)
+  }
   const all = fc.entries.filter((x) => x.card && monthOf(x.date) === usage)
   const fixedUses = all.filter((x) => x.type === 'fixed')
   const uses = all.filter((x) => x.type !== 'fixed')
@@ -198,7 +209,8 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
 
   return (
     <>
-    {fixedUses.length > 0 && (
+    {/* 残高を合わせた月より前の利用分は固定を数えないので出さない */}
+    {usage >= monthOf(data.balance.date) && (
       <li className="py-2 text-sm">
         <button onClick={() => setOpenFixed(!openFixed)} className="flex w-full items-center gap-2 text-left" aria-expanded={openFixed}>
           <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
@@ -212,8 +224,24 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
         </button>
         {openFixed && (
           <div className="mt-2 ml-12 space-y-2 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-inset ring-violet-200/60 dark:bg-violet-400/5 dark:ring-violet-300/15">
-            <ul className="space-y-1">{fixedUses.map(itemRow)}</ul>
-            <p className="px-1 text-[11px] text-slate-500">毎月自動で入ります。変えるときは項目をタップ（収支の「固定」と同じもの）。</p>
+            <ul className="space-y-1">
+              {fixedUses.map(itemRow)}
+              {fixedUses.length === 0 && <li className="px-1 py-1 text-xs text-slate-400">まだ入っていません</li>}
+            </ul>
+            <div className="flex justify-between border-t border-violet-200/60 px-1 pt-2 font-semibold dark:border-white/10">
+              <span>合計（{formatDateShort(b.date)}に引き落とし）</span>
+              <span className="num">{yen(fixedSum)}</span>
+            </div>
+            <div className="space-y-2 border-t border-violet-200/60 pt-2 dark:border-white/10">
+              <div className="text-xs font-semibold text-violet-700 dark:text-violet-300">固定のカード支出を入れる（{formatMonthJa(usage)}から毎月）</div>
+              <input className="field w-full" placeholder="なに？（例：サブスク）" value={fName} onChange={(ev) => setFName(ev.target.value)} />
+              <MoneyInput value={fAmount} onChange={setFAmount} />
+              <Button variant="primary" className="w-full" disabled={!fAmount || !fName.trim()} onClick={addFixed}>
+                <Plus size={15} />
+                箱に入れる
+              </Button>
+            </div>
+            <p className="px-1 text-[11px] text-slate-500">毎月自動で入ります。やめる月や金額を変えるときは、項目をタップ。</p>
           </div>
         )}
       </li>
