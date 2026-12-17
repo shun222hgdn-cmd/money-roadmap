@@ -158,7 +158,22 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
   const defaultDate = monthOf(today) === usage ? today : today > endOfMonth(usage) ? endOfMonth(usage) : dateInMonth(usage, 1)
   const [date, setDate] = useState(defaultDate)
   const [fix, setFix] = useState<number | null>(null)
-  const uses = fc.entries.filter((x) => x.card && monthOf(x.date) === usage)
+  const [openFixed, setOpenFixed] = useState(false)
+  const all = fc.entries.filter((x) => x.card && monthOf(x.date) === usage)
+  const fixedUses = all.filter((x) => x.type === 'fixed')
+  const uses = all.filter((x) => x.type !== 'fixed')
+  const fixedSum = fixedUses.reduce((t, x) => t + Math.abs(x.signed), 0)
+  const boxSum = b.amount - fixedSum
+  const edit = (x: Entry) => onForm(x.type === 'fixed' ? { type: 'fixed', item: data.fixed.find((f) => f.id === x.itemId) } : { type: 'variable', item: data.variable.find((v) => v.id === x.itemId) })
+  const itemRow = (x: Entry) => (
+    <li key={x.key}>
+      <button className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5" onClick={() => edit(x)}>
+        <span className="num w-9 shrink-0 text-xs text-slate-500">{formatDateShort(x.date)}</span>
+        <span className="min-w-0 flex-1 truncate">{x.name}</span>
+        <span className="num">{yen(Math.abs(x.signed))}</span>
+      </button>
+    </li>
+  )
 
   const add = () => {
     if (!amount || amount <= 0) return
@@ -182,6 +197,27 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
     }, v === undefined ? '明細との差を消しました' : '明細の額に合わせました')
 
   return (
+    <>
+    {fixedUses.length > 0 && (
+      <li className="py-2 text-sm">
+        <button onClick={() => setOpenFixed(!openFixed)} className="flex w-full items-center gap-2 text-left" aria-expanded={openFixed}>
+          <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <CreditCard size={14} className="shrink-0 text-violet-500" />
+            <span className="truncate">カードの固定の引き落とし</span>
+            <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分</span>
+          </span>
+          <span className="num font-semibold">−{yen(fixedSum)}</span>
+          <ChevronDown size={15} className={cx('text-slate-400 transition', openFixed && 'rotate-180')} />
+        </button>
+        {openFixed && (
+          <div className="mt-2 ml-12 space-y-2 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-inset ring-violet-200/60 dark:bg-violet-400/5 dark:ring-violet-300/15">
+            <ul className="space-y-1">{fixedUses.map(itemRow)}</ul>
+            <p className="px-1 text-[11px] text-slate-500">毎月自動で入ります。変えるときは項目をタップ（収支の「固定」と同じもの）。</p>
+          </div>
+        )}
+      </li>
+    )}
     <li className="py-2 text-sm">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left" aria-expanded={open}>
         <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
@@ -190,25 +226,14 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
           <span className="truncate">カードの固定以外の引き落とし</span>
           <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分</span>
         </span>
-        <span className="num font-semibold">−{yen(b.amount)}</span>
+        <span className="num font-semibold">−{yen(boxSum)}</span>
         <ChevronDown size={15} className={cx('text-slate-400 transition', open && 'rotate-180')} />
       </button>
 
       {open && (
         <div className="mt-2 ml-12 space-y-2 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-inset ring-violet-200/60 dark:bg-violet-400/5 dark:ring-violet-300/15">
           <ul className="space-y-1">
-            {[...uses.filter((x) => x.type !== 'fixed'), ...uses.filter((x) => x.type === 'fixed')].map((x) => (
-              <li key={x.key}>
-                <button
-                  className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5"
-                  onClick={() => onForm(x.type === 'fixed' ? { type: 'fixed', item: data.fixed.find((f) => f.id === x.itemId) } : { type: 'variable', item: data.variable.find((v) => v.id === x.itemId) })}
-                >
-                  <span className="num w-9 shrink-0 text-xs text-slate-500">{formatDateShort(x.date)}</span>
-                  <span className="min-w-0 flex-1 truncate">{x.name}{x.type === 'fixed' && <span className="ml-1 text-[11px] text-slate-400">固定</span>}</span>
-                  <span className="num">{yen(Math.abs(x.signed))}</span>
-                </button>
-              </li>
-            ))}
+            {uses.map(itemRow)}
             {b.extra !== 0 && (
               <li className="flex items-center gap-2 px-1 py-1 text-slate-500">
                 <span className="w-9 shrink-0" />
@@ -221,7 +246,7 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
           </ul>
           <div className="flex justify-between border-t border-violet-200/60 px-1 pt-2 font-semibold dark:border-white/10">
             <span>合計（{formatDateShort(b.date)}に引き落とし）</span>
-            <span className="num">{yen(b.amount)}</span>
+            <span className="num">{yen(boxSum)}</span>
           </div>
 
           <div className="space-y-2 border-t border-violet-200/60 pt-2 dark:border-white/10">
@@ -238,8 +263,8 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
           </div>
 
           <details className="pt-1 text-xs text-slate-500">
-            <summary className="cursor-pointer">明細の金額に合わせる</summary>
-            <p className="mt-1">登録していない分を差としておぎないます。あとで支出を入れると、そのぶん合計が増えます。</p>
+            <summary className="cursor-pointer">カード明細の金額に合わせる</summary>
+            <p className="mt-1">明細の合計（固定の分{fixedSum > 0 ? ` ${yen(fixedSum)}` : ''}もふくむ）を入れると、登録していない分を差としておぎないます。あとで支出を入れると、そのぶん増えます。</p>
             <div className="mt-2 flex gap-2">
               <MoneyInput className="min-w-0 flex-1" value={fix} onChange={setFix} />
               <Button size="sm" disabled={fix === null} onClick={() => { if (fix !== null) { setExtra(fix - b.used); setFix(null) } }}>
@@ -250,5 +275,6 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
         </div>
       )}
     </li>
+    </>
   )
 }
