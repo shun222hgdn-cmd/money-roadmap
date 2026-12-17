@@ -185,3 +185,29 @@ describe('名前を消す', () => {
     expect(srv.row?.version).toBe(2)
   })
 })
+
+import { exportEncryptedBackup, importEncryptedBackup, isEncryptedBackup } from '../src/domain/backup'
+
+describe('パスワード付きバックアップ', () => {
+  const sample: AppData = {
+    schemaVersion: SCHEMA_VERSION,
+    name: '',
+    balance: { date: '2026-12-31', bank: 123456, cardUnpaid: 0, setAt: '2026-12-31T00:00:00.000Z' },
+    plan: { endDate: '2028-02-29', target: 100000 },
+    fixed: [],
+    variable: [],
+    cardBills: {},
+    theme: 'system',
+    updatedAt: '2026-12-31T00:00:00.000Z',
+  }
+
+  it('中身は平文で入らず、正しいパスワードでだけ戻せる', async () => {
+    const file = await exportEncryptedBackup(sample, 'correct horse')
+    expect(isEncryptedBackup(file)).toBe(true)
+    expect(file).not.toContain('123456')
+    const ok = await importEncryptedBackup(file, 'correct horse')
+    expect(ok.ok && ok.data.balance.bank).toBe(123456)
+    const ng = await importEncryptedBackup(file, 'wrong password')
+    expect(ng.ok).toBe(false)
+  }, 20000)
+})

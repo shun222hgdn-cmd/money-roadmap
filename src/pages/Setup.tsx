@@ -1,14 +1,13 @@
 import { FileJson, PenLine } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { useBackupImport } from '../components/BackupIO'
 import { Button, Field, MoneyInput, Notice } from '../components/ui'
-import { importJson } from '../domain/backup'
 import { addMonths, monthOf } from '../domain/dates'
 import { SCHEMA_VERSION } from '../domain/types'
 import { useStore } from '../state/store'
 
 export function Setup() {
   const { replace, today, auth } = useStore()
-  const fileRef = useRef<HTMLInputElement>(null)
   const [manual, setManual] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [bank, setBank] = useState<number | null>(null)
@@ -16,12 +15,7 @@ export function Setup() {
   const [target, setTarget] = useState<number | null>(100000)
   const [endDate, setEndDate] = useState('2028-02-29')
 
-  const onFile = async (f?: File) => {
-    if (!f) return
-    const r = importJson(await f.text())
-    if (r.ok) replace(r.data, 'データを読み込みました')
-    else setErrors(r.errors)
-  }
+  const backup = useBackupImport((d) => replace(d, 'データを読み込みました'), setErrors)
 
   const start = () => {
     if (bank === null || target === null) return setErrors(['残高と目標を入力してください'])
@@ -54,14 +48,14 @@ export function Setup() {
       {errors.length > 0 && <div className="mb-4"><Notice tone="bad">{errors.join(' / ')}</Notice></div>}
       {!manual ? (
         <div className="space-y-3">
-          <button onClick={() => fileRef.current?.click()} className="card flex w-full items-start gap-4 p-5 text-left">
+          <button onClick={backup.open} className="card flex w-full items-start gap-4 p-5 text-left">
             <FileJson className="mt-0.5 shrink-0 text-navy-600 dark:text-navy-200" />
             <div>
               <div className="font-semibold">データファイルを読み込む</div>
-              <div className="mt-1 text-sm text-slate-500">private/personal.json やバックアップを選びます</div>
+              <div className="mt-1 text-sm text-slate-500">書き出したバックアップを選びます</div>
             </div>
           </button>
-          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          {backup.ui}
           <button onClick={() => setManual(true)} className="card flex w-full items-start gap-4 p-5 text-left">
             <PenLine className="mt-0.5 shrink-0 text-navy-600 dark:text-navy-200" />
             <div>

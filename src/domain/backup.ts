@@ -1,4 +1,5 @@
 /** バックアップ（JSON）の書き出し・読み込み */
+import { decrypt, deriveKey, encrypt } from '../sync/crypto'
 import { isValidDate, isValidMonth } from './dates'
 import { SCHEMA_VERSION, type AppData } from './types'
 
@@ -54,4 +55,38 @@ export function importJson(text: string): { ok: true; data: AppData } | { ok: fa
   const errors = validateData(data)
   if (errors.length) return { ok: false, errors }
   return { ok: true, data }
+}
+
+// ---- パスワードで暗号化したバックアップ ----
+// 中身は AES-GCM（鍵はバックアップ用パスワードから PBKDF2、ファイルごとにランダムな salt）。
+// ファイルを持っていてもパスワードがなければ読めない。
+
+export const ENCRYPTED_NOTICE = 'このファイルはパスワードで暗号化されています。読み込むにはそのパスワードが必要です。'
+
+const randomSalt = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
+
+export async function exportEncryptedBackup(data: AppData, password: string): Promise<string> {
+  const salt = randomSalt()
+  const key = await deriveKey(password, `money-roadmap-backup:${salt}`)
+  const box = JSON.parse(await encrypt(key, JSON.stringify(data)))
+  return JSON.stringify({ format: 'money-roadmap', notice: ENCRYPTED_NOTICE, encrypted: { ...box, salt } }, null, 2)
+}
+
+export function isEncryptedBackup(text: string): boolean {
+  try {
+    return Boolean(JSON.parse(text)?.encrypted)
+  } catch {
+    return false
+  }
+}
+
+/** パスワードが違うときは ok:false */
+export async function importEncryptedBackup(text: string, password: string): Promise<ReturnType<typeof importJson>> {
+  const { encrypted } = JSON.parse(text) as { encrypted: { v: number; iv: string; ct: string; salt: string } }
+  try {
+    const key = await deriveKey(password, `money-roadmap-backup:${encrypted.salt}`)
+    return importJson(await decrypt(key, JSON.stringify({ v: encrypted.v, iv: encrypted.iv, ct: encrypted.ct })))
+  } catch {
+    return { ok: false, errors: ['パスワードが違います'] }
+  }
 }

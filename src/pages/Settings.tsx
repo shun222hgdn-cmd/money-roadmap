@@ -1,28 +1,20 @@
 import { Download, LogOut, RefreshCw, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { ExportBackupModal, useBackupImport } from '../components/BackupIO'
 import { BalanceForm } from '../components/BalanceForm'
 import { Button, Card, Field, Modal, MoneyInput, Notice, PageHeader, Segmented } from '../components/ui'
-import { BACKUP_NOTICE, exportBackup, importJson } from '../domain/backup'
 import { formatDateJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import type { AppData } from '../domain/types'
 import { useApp } from '../state/store'
-import { download } from '../utils/download'
 
 export function Settings() {
   const { data, update, replace, today, auth, signOut } = useApp()
   const synced = auth === 'ready'
-  const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<AppData | null>(null)
   const [balanceOpen, setBalanceOpen] = useState(false)
-
-  const onFile = async (f?: File) => {
-    if (!f) return
-    const r = importJson(await f.text())
-    if (fileRef.current) fileRef.current.value = ''
-    if (!r.ok) alert(`読み込めませんでした:\n${r.errors.join('\n')}`)
-    else setPending(r.data)
-  }
+  const [exporting, setExporting] = useState(false)
+  const backup = useBackupImport(setPending, (errors) => alert(`読み込めませんでした:\n${errors.join('\n')}`))
 
   return (
     <div className="space-y-4">
@@ -71,15 +63,15 @@ export function Settings() {
           <Notice tone="warn">データはこの端末のブラウザにだけ保存され、外部には送信しません（暗号化はされていません）。機種変更などに備えて、ときどきバックアップしてください。</Notice>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => confirm(`${BACKUP_NOTICE}\n\n書き出しますか？`) && download(`money-roadmap-backup-${today}.json`, exportBackup(data))}>
+          <Button onClick={() => setExporting(true)}>
             <Download size={14} />
             バックアップ
           </Button>
-          <Button onClick={() => fileRef.current?.click()}>
+          <Button onClick={backup.open}>
             <Upload size={14} />
             読み込む
           </Button>
-          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          {backup.ui}
           <Button variant="danger" onClick={() => confirm(synced ? 'すべての端末のデータを削除して最初からやり直しますか？（元に戻せません）' : 'すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}>
             初期化
           </Button>
@@ -96,6 +88,7 @@ export function Settings() {
         </Card>
       )}
 
+      <ExportBackupModal open={exporting} onClose={() => setExporting(false)} data={data} today={today} />
       <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
         <BalanceForm onDone={() => setBalanceOpen(false)} />
       </Modal>
