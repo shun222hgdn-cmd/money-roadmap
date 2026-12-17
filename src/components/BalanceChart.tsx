@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMonthJa, formatMonthShort } from '../domain/dates'
 import type { Forecast } from '../domain/engine'
 import { yen, yenShort } from '../domain/money'
@@ -7,7 +7,9 @@ import { yen, yenShort } from '../domain/money'
 function useDark() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   useEffect(() => {
-    const ob = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')))
+    const read = () => setDark(document.documentElement.classList.contains('dark'))
+    read() // 初回表示のあとにテーマが付いた場合も拾う
+    const ob = new MutationObserver(read)
     ob.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     return () => ob.disconnect()
   }, [])
@@ -18,7 +20,7 @@ function useDark() {
 export function BalanceChart({ fc, target, height = 220 }: { fc: Forecast; target: number; height?: number }) {
   const dark = useDark()
   const c = dark
-    ? { line: '#338ced', goal: '#9887ef', grid: 'rgba(255,255,255,0.07)', axis: '#8b97ab', surface: '#111a2c' }
+    ? { line: '#338ced', goal: '#9887ef', grid: 'rgba(255,255,255,0.07)', axis: '#8b97ab', surface: '#101a2c' }
     : { line: '#257de0', goal: '#6a4ce2', grid: '#e9edf3', axis: '#8792a2', surface: '#ffffff' }
   const rows = fc.months.map((m) => ({ label: formatMonthShort(m.month), month: m.month, end: m.end }))
   return (
@@ -35,7 +37,13 @@ export function BalanceChart({ fc, target, height = 220 }: { fc: Forecast; targe
       </div>
       <div style={{ height }} role="img" aria-label="月末残高の推移">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <AreaChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <defs>
+              <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={c.line} stopOpacity={dark ? 0.35 : 0.22} />
+                <stop offset="100%" stopColor={c.line} stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <CartesianGrid vertical={false} stroke={c.grid} />
             <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={{ stroke: c.grid }} minTickGap={14} />
             <YAxis tickFormatter={(v) => yenShort(v)} tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} width={44} />
@@ -47,15 +55,15 @@ export function BalanceChart({ fc, target, height = 220 }: { fc: Forecast; targe
                 if (!active || !payload?.length) return null
                 const r = payload[0].payload as { month: string; end: number }
                 return (
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-white/10 dark:bg-[#0f1828]">
+                  <div className="rounded-2xl border border-slate-200 bg-white/95 px-3 py-2 text-xs shadow-lg backdrop-blur dark:border-white/10 dark:bg-[#0f1828]/95">
                     <div className="font-semibold">{formatMonthJa(r.month)}末</div>
                     <div className="num mt-0.5">{yen(r.end)}</div>
                   </div>
                 )
               }}
             />
-            <Line type="linear" dataKey="end" stroke={c.line} strokeWidth={2.5} dot={{ r: 3, fill: c.line, stroke: c.surface, strokeWidth: 1.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-          </LineChart>
+            <Area type="linear" dataKey="end" stroke={c.line} strokeWidth={2.5} fill="url(#balanceFill)" dot={{ r: 3, fill: c.line, stroke: c.surface, strokeWidth: 1.5 }} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} isAnimationActive={false} />
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </div>

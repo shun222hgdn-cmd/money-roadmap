@@ -52,26 +52,26 @@ export default function App() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[#f6f8fb]/85 backdrop-blur dark:border-white/5 dark:bg-[#0b1220]/85">
-        <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
-          <span className="font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
-          {auth === 'ready' && <SyncBadge state={sync} onRetry={syncNow} />}
+      <header className="sticky top-0 z-30 bg-[#f4f7fb]/70 backdrop-blur-xl dark:bg-[#0a101c]/70">
+        <div className="mx-auto flex max-w-md items-center gap-2.5 px-5 py-3.5">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8 rounded-xl shadow-sm" />
+          <span className="text-[17px] font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
+          {auth === 'ready' && <span className="ml-auto"><SyncBadge state={sync} onRetry={syncNow} /></span>}
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-4 pt-5 pb-32">
+      <main className="mx-auto max-w-md px-4 pt-3 pb-36">
         {saveError && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">保存に失敗しました。バックアップを書き出してください。</div>}
         {page.page()}
       </main>
 
       {/* 下部タブと追加ボタン（PCも同じ） */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur dark:border-white/5 dark:bg-[#0d1626]/95">
-        <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2">
+      <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-3">
+        <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center rounded-[26px] border border-slate-200/70 bg-white/80 px-1.5 py-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#111b2e]/80 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-12px_rgba(0,0,0,0.8)]">
           {NAV.slice(0, 2).map((n) => <Tab key={n.route} n={n} active={route === n.route} />)}
           <div className="flex justify-center">
-            <button onClick={() => setAdding(true)} aria-label="収支を追加" className="-mt-6 mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 active:scale-95">
-              <Plus size={26} />
+            <button onClick={() => setAdding(true)} aria-label="収支を追加" className="flex h-[52px] w-[52px] items-center justify-center rounded-[20px] bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] transition active:scale-95">
+              <Plus size={26} strokeWidth={2.5} />
             </button>
           </div>
           {NAV.slice(2).map((n) => <Tab key={n.route} n={n} active={route === n.route} />)}
@@ -82,9 +82,9 @@ export default function App() {
         {adding && <ItemForm target={{ type: 'variable' }} onDone={() => setAdding(false)} />}
       </Modal>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2">
+      <div className="pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex flex-col items-center gap-2">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className="rounded-full bg-navy-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-navy-600">
+          <div key={t.id} role="status" className="rounded-full bg-navy-900/95 px-4 py-2 text-sm font-medium text-white shadow-lg backdrop-blur dark:bg-navy-600/95">
             {t.text}
           </div>
         ))}
@@ -95,7 +95,7 @@ export default function App() {
 
 function Tab({ n, active }: { n: (typeof NAV)[number]; active: boolean }) {
   return (
-    <a href={`#/${n.route}`} className={cx('flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-semibold', active ? 'text-navy-800 dark:text-white' : 'text-slate-400')}>
+    <a href={`#/${n.route}`} aria-current={active ? 'page' : undefined} className={cx('mx-0.5 flex flex-col items-center gap-0.5 rounded-[20px] py-2 text-[10px] font-semibold transition', active ? 'bg-navy-50 text-navy-800 dark:bg-white/[0.08] dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200')}>
       {n.icon}
       {n.label}
     </a>
@@ -110,7 +110,7 @@ function SyncBadge({ state, onRetry }: { state: 'synced' | 'saving' | 'offline' 
     error: { icon: <CloudOff size={14} />, text: '同期できません（再試行）', cls: 'text-rose-600' },
   }[state]
   return (
-    <button onClick={onRetry} className={cx('ml-1 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium', m.cls)} title="今すぐ同期">
+    <button onClick={onRetry} className={cx('inline-flex items-center gap-1 rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ring-slate-200/70 dark:bg-white/[0.04] dark:ring-white/[0.08]', m.cls)} title="今すぐ同期">
       {m.icon}
       {m.text}
     </button>

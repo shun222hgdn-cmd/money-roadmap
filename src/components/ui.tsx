@@ -7,10 +7,10 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 export function Card({ children, className, title, action, icon }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <section className={cx('card p-4', className)}>
+    <section className={cx('card p-5', className)}>
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+          <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-[0.08em] text-slate-500 dark:text-slate-400">
             {icon}
             {title}
           </h2>
@@ -94,17 +94,17 @@ export function Button({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg' }) {
   const v: Record<BtnVariant, string> = {
-    primary: 'bg-navy-800 text-white hover:bg-navy-700 dark:bg-navy-500 dark:hover:bg-navy-400',
-    green: 'bg-emerald-600 text-white hover:bg-emerald-500',
+    primary: 'bg-gradient-to-b from-navy-600 to-navy-800 text-white shadow-[0_6px_16px_-6px_rgba(19,40,73,0.6)] hover:from-navy-500 hover:to-navy-700 dark:from-navy-400 dark:to-navy-600',
+    green: 'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-[0_6px_16px_-6px_rgba(5,150,105,0.6)] hover:from-emerald-400 hover:to-emerald-500',
     secondary: 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 dark:bg-white/5 dark:text-slate-200 dark:ring-white/15 dark:hover:bg-white/10',
     ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10',
     danger: 'bg-rose-600 text-white hover:bg-rose-500',
   }
-  const s = { sm: 'px-2.5 py-1.5 text-xs', md: 'px-3.5 py-2 text-sm', lg: 'px-5 py-3 text-base' }[size]
+  const s = { sm: 'px-2.5 py-1.5 text-xs', md: 'px-3.5 py-2 text-sm', lg: 'px-5 py-3.5 text-base' }[size]
   return (
     <button
       type="button"
-      className={cx('inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40', v[variant], s, className)}
+      className={cx('inline-flex items-center justify-center gap-1.5 rounded-2xl font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40', v[variant], s, className)}
       {...rest}
     >
       {children}
@@ -191,7 +191,7 @@ export function Select<T extends string>({ value, onChange, options, className }
 
 export function Segmented<T extends string>({ value, onChange, options, size = 'md' }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; size?: 'sm' | 'md' }) {
   return (
-    <div className="inline-flex w-full rounded-xl bg-slate-100 p-1 dark:bg-white/5" role="radiogroup">
+    <div className="inline-flex w-full rounded-2xl bg-slate-100 p-1 dark:bg-white/[0.04] dark:ring-1 dark:ring-inset dark:ring-white/[0.06]" role="radiogroup">
       {options.map((o) => (
         <button
           key={o.value}
@@ -200,9 +200,9 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'flex-1 rounded-lg font-semibold transition',
+            'flex-1 rounded-xl font-semibold transition',
             size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-2 text-sm',
-            value === o.value ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-600 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
+            value === o.value ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-500/80 dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
           )}
         >
           {o.label}
@@ -229,8 +229,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={cx('relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-[#111a2c]', 'max-w-md')}>
+      <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
+      <div className={cx('relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] border-t border-white/60 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0f1828]', 'max-w-md')}>
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
         <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-2">
           <h2 id={id} className="text-lg font-bold text-navy-900 dark:text-white">
@@ -256,7 +256,7 @@ export function Notice({ tone = 'info', children, icon }: { tone?: 'info' | 'war
   }
   const ic = { info: <Info size={16} />, warn: <AlertTriangle size={16} />, bad: <XCircle size={16} />, good: <CheckCircle2 size={16} /> }
   return (
-    <div className={cx('flex gap-2.5 rounded-xl px-3.5 py-3 text-sm leading-relaxed', map[tone])}>
+    <div className={cx('flex gap-2.5 rounded-2xl px-3.5 py-3 text-sm leading-relaxed', map[tone])}>
       <span className="mt-0.5 shrink-0">{icon ?? ic[tone]}</span>
       <div className="min-w-0">{children}</div>
     </div>

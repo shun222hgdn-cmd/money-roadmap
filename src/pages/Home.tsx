@@ -1,4 +1,4 @@
-import { Pencil, RefreshCw } from 'lucide-react'
+import { CheckCircle2, CreditCard, HandCoins, Landmark, Pencil, RefreshCw, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
@@ -26,15 +26,35 @@ export function Home() {
   return (
     <div className="space-y-4">
       {/* いちばん大事な数字 */}
-      <section className="rounded-3xl bg-gradient-to-br from-navy-800 to-navy-900 p-5 text-white shadow-lg dark:from-navy-700 dark:to-navy-950">
-        <div className="text-sm text-navy-100">自由に使えるお金</div>
-        <div className={cx('num mt-1 text-5xl font-bold tracking-tight', !ok && 'text-rose-300')}>{ok ? yen(fc.margin) : '−' + yen(-fc.margin)}</div>
-        <div className="mt-1 text-sm text-navy-100">
-          {ok ? <>月 <b className="num text-white">{yen(Math.max(0, fc.perMonth))}</b> くらいまで</> : '目標に足りません'}（{end}に{yen(data.plan.target)}残す）
-        </div>
-        <div className="mt-4 space-y-1 border-t border-white/15 pt-3 text-sm">
-          <div className="flex justify-between"><span className="text-navy-100">{end}の銀行残高</span><span className="num font-semibold">{yen(fc.final)}</span></div>
-          <div className="flex justify-between"><span className="text-navy-100">カード未払い分を引くと</span><span className="num font-semibold">{yen(real)}</span></div>
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-navy-600 via-navy-800 to-navy-950 p-6 text-white shadow-[0_20px_40px_-16px_rgba(13,29,54,0.7)] ring-1 ring-inset ring-white/10">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-navy-300/30 blur-3xl" />
+        <div aria-hidden className={cx('pointer-events-none absolute -bottom-28 -left-10 h-56 w-56 rounded-full blur-3xl', ok ? 'bg-emerald-400/20' : 'bg-rose-400/25')} />
+        <div className="relative">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-navy-100/90">自由に使えるお金</span>
+            <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset backdrop-blur', ok ? 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30' : 'bg-rose-400/15 text-rose-200 ring-rose-300/30')}>
+              {ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+              {ok ? '目標達成ペース' : '目標に足りません'}
+            </span>
+          </div>
+          <div className={cx('num mt-2 flex items-baseline gap-1 font-bold tracking-tight', !ok && 'text-rose-200')}>
+            <span className="text-[52px] leading-none">{ok ? '' : '−'}{Math.abs(fc.margin).toLocaleString('ja-JP')}</span>
+            <span className="text-xl font-semibold text-white/70">円</span>
+          </div>
+          <div className="mt-2.5 text-[13px] text-navy-100/90">
+            {ok ? (
+              <>
+                月 <b className="num text-white">{yen(Math.max(0, fc.perMonth))}</b> くらいまで・あと{fc.monthsLeft}か月
+              </>
+            ) : (
+              <>月 {yen(Math.ceil(-fc.margin / Math.max(1, fc.monthsLeft)))} ずつ減らす必要があります</>
+            )}
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <Tile label={`${end}の残高`} value={yen(fc.final)} />
+            <Tile label="カード未払いを引くと" value={yen(real)} />
+          </div>
+          <div className="mt-3 text-[11px] text-navy-100/70">目標：{end}に{yen(data.plan.target)}を残す</div>
         </div>
       </section>
 
@@ -44,16 +64,16 @@ export function Home() {
         </Notice>
       )}
 
-      <Card>
-        <Row label="いまの銀行残高" value={yen(fc.balanceAt(today))} big>
+      <Card className="!py-2">
+        <Row icon={<Landmark size={17} />} tone="navy" label="いまの銀行残高" value={yen(fc.balanceAt(today))} big>
           <Button size="sm" variant="ghost" aria-label="残高を合わせる" onClick={() => setBalanceOpen(true)}>
             <RefreshCw size={14} />
           </Button>
         </Row>
-        <BillRow label={`今月末のカード（${formatMonthJa(billNow.month)}分）`} b={billNow} included={billNow.date <= data.balance.date} onEdit={() => setBillEdit(billNow)} />
-        <BillRow label={`来月末のカード（${formatMonthJa(billNext.month)}分）`} b={billNext} onEdit={() => setBillEdit(billNext)} />
+        <BillRow label="今月末のカード" sub={`${formatMonthJa(billNow.month)}の利用分`} b={billNow} included={billNow.date <= data.balance.date} onEdit={() => setBillEdit(billNow)} />
+        <BillRow label="来月末のカード" sub={`${formatMonthJa(billNext.month)}の利用分`} b={billNext} onEdit={() => setBillEdit(billNext)} />
         {repay && (
-          <Row label={`${repay.name}のあと（${formatMonthJa(monthOf(repay.date))}）`} value={yen(fc.balanceAt(repay.date))} bad={fc.balanceAt(repay.date) < 0} />
+          <Row icon={<HandCoins size={17} />} tone="emerald" label={`${repay.name}のあと`} sub={formatMonthJa(monthOf(repay.date))} value={yen(fc.balanceAt(repay.date))} bad={fc.balanceAt(repay.date) < 0} />
         )}
       </Card>
 
@@ -71,22 +91,42 @@ export function Home() {
   )
 }
 
-function Row({ label, value, big, bad, children }: { label: string; value: string; big?: boolean; bad?: boolean; children?: ReactNode }) {
+function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-slate-100 py-2.5 last:border-0 dark:border-white/5">
-      <span className="text-sm text-slate-600 dark:text-slate-300">{label}</span>
-      <span className="flex items-center gap-1">
-        <span className={cx('num font-semibold', big && 'text-xl font-bold', bad && 'text-rose-600')}>{value}</span>
+    <div className="rounded-2xl bg-white/[0.08] px-3.5 py-3 ring-1 ring-inset ring-white/10 backdrop-blur">
+      <div className="truncate text-[11px] text-navy-100/80">{label}</div>
+      <div className="num mt-0.5 text-[17px] font-semibold">{value}</div>
+    </div>
+  )
+}
+
+const TONE = {
+  navy: 'bg-navy-50 text-navy-600 dark:bg-navy-400/15 dark:text-navy-200',
+  violet: 'bg-violet-50 text-violet-600 dark:bg-violet-400/15 dark:text-violet-200',
+  emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300',
+}
+
+function Row({ icon, tone, label, sub, value, big, bad, muted, children }: { icon: ReactNode; tone: keyof typeof TONE; label: string; sub?: string; value: string; big?: boolean; bad?: boolean; muted?: boolean; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0 dark:border-white/[0.05]">
+      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', TONE[tone])}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span>
+        {sub && <span className="block text-[11px] text-slate-400">{sub}</span>}
+      </span>
+      <span className="flex items-center gap-0.5">
+        <span className={cx('num font-semibold', big && 'text-lg font-bold', bad && 'text-rose-600', muted && 'text-xs font-medium text-slate-400')}>{value}</span>
         {children}
       </span>
     </div>
   )
 }
 
-function BillRow({ label, b, onEdit, included }: { label: string; b: CardBill; onEdit: () => void; included?: boolean }) {
-  if (included) return <Row label={label} value="引き落とし済み" />
+function BillRow({ label, sub, b, onEdit, included }: { label: string; sub: string; b: CardBill; onEdit: () => void; included?: boolean }) {
+  const icon = <CreditCard size={17} />
+  if (included) return <Row icon={icon} tone="violet" label={label} sub={sub} value="引き落とし済み" muted />
   return (
-    <Row label={label} value={yen(b.amount) + (b.manual ? '＊' : '')}>
+    <Row icon={icon} tone="violet" label={label} sub={sub + (b.manual ? '・手入力' : '')} value={yen(b.amount)}>
       <Button size="sm" variant="ghost" aria-label="引き落とし額を変える" onClick={onEdit}>
         <Pencil size={13} />
       </Button>
