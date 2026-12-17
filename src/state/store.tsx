@@ -7,8 +7,10 @@ import { decrypt, deriveKey, encrypt, exportKey, importKey } from '../sync/crypt
 import { syncOnce } from '../sync/engine'
 import { pull, push, removeRemote, sb, syncEnabled, toEmail } from '../sync/remote'
 
-/** local=同期なしのビルド / checking=確認中 / signedOut=要ログイン / ready=使える */
-export type AuthState = 'local' | 'checking' | 'signedOut' | 'ready'
+/** local=同期なしのビルド / checking=確認中 / signedOut=要ログイン / mfa=2段階認証のコード待ち / ready=使える */
+export type AuthState = 'local' | 'checking' | 'signedOut' | 'mfa' | 'ready'
+/** enroll=認証アプリを登録する（初回） / verify=6桁コードを入れる */
+export type MfaStep = { mode: 'enroll'; factorId: string; qr: string; secret: string; uri: string } | { mode: 'verify'; factorId: string }
 export type SyncState = 'synced' | 'saving' | 'offline' | 'error'
 
 interface Store {
@@ -23,6 +25,9 @@ interface Store {
   auth: AuthState
   sync: SyncState
   signIn: (id: string, password: string) => Promise<string | null>
+  mfa: MfaStep | null
+  verifyCode: (code: string) => Promise<string | null>
+  cancelMfa: () => Promise<void>
   signOut: () => Promise<void>
   syncNow: () => void
 }
@@ -36,6 +41,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [saveError, setSaveError] = useState(false)
   const [auth, setAuth] = useState<AuthState>(syncEnabled ? 'checking' : 'local')
   const [sync, setSync] = useState<SyncState>('synced')
+  const [mfa, setMfa] = useState<MfaStep | null>(null)
+  const pending = useRef<{ key: CryptoKey; uid: string } | null>(null)
   const seq = useRef(0)
   const dataRef = useRef(data)
   const keyRef = useRef<CryptoKey | null>(null)
@@ -125,7 +132,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const k = storage.key()
       const uid = s.session?.user.id
       if (!alive) return
-      if (!uid || !k || storage.meta()?.userId !== uid) {
+      // 2段階認証まで済んだログインだけを有効にする
+      const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (!alive) return
+      if (!uid || !k || storage.meta()?.userId !== uid || aal?.currentLevel !== 'aal2') {
         setAuth('signedOut')
         return
       }
@@ -153,14 +163,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [auth, runSync])
 
-  const signIn = useCallback(
-    async (id: string, password: string) => {
-      if (!sb) return '同期が設定されていません'
-      const { data: s, error } = await sb.auth.signInWithPassword({ email: toEmail(id), password })
-      if (error || !s.user) return 'ID かパスワードが違います'
-      const key = await deriveKey(password, `money-roadmap:${s.user.id}`)
+  /** 2段階認証まで済んだあと：データを復号できるか確かめて同期を始める */
+  const finishLogin = useCallback(
+    async (key: CryptoKey, uid: string) => {
       const prev = storage.meta()
-      if (prev && prev.userId !== s.user.id) {
+      if (prev && prev.userId !== uid) {
         // 別のユーザーのデータは持ち越さない
         storage.clear()
         dataRef.current = null
@@ -170,20 +177,65 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const row = await pull()
         if (row) await decrypt(key, row.payload)
       } catch {
-        await sb.auth.signOut()
+        await sb!.auth.signOut()
+        setMfa(null)
+        setAuth('signedOut')
         return 'データを復号できませんでした（パスワードを変えた場合は、前のパスワードが必要です）'
       }
       keyRef.current = key
-      userRef.current = s.user.id
+      userRef.current = uid
       storage.setKey(await exportKey(key))
       // 手元にデータがあれば（ログイン前に使っていた分）未送信として扱う
-      storage.setMeta({ userId: s.user.id, version: prev?.userId === s.user.id ? prev.version : 0, dirty: dataRef.current !== null })
+      storage.setMeta({ userId: uid, version: prev?.userId === uid ? prev.version : 0, dirty: dataRef.current !== null })
+      setMfa(null)
       setAuth('ready')
       await runSync()
       return null
     },
     [runSync],
   )
+
+  const signIn = useCallback(async (id: string, password: string) => {
+    if (!sb) return '同期が設定されていません'
+    const { data: s, error } = await sb.auth.signInWithPassword({ email: toEmail(id), password })
+    if (error || !s.user) return 'ID かパスワードが違います'
+    pending.current = { key: await deriveKey(password, `money-roadmap:${s.user.id}`), uid: s.user.id }
+    // 2段階認証は必須。登録済みならコード入力、まだなら認証アプリの登録から
+    const { data: f, error: fe } = await sb.auth.mfa.listFactors()
+    if (fe || !f) return '2段階認証の状態を確認できませんでした'
+    const ok = f.totp.find((x) => x.status === 'verified')
+    if (ok) {
+      setMfa({ mode: 'verify', factorId: ok.id })
+    } else {
+      // 途中でやめた登録が残っていたら消してからやり直す
+      for (const x of f.all.filter((x) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id })
+      const { data: e, error: ee } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Money Roadmap' })
+      if (ee || !e) return '2段階認証の登録を始められませんでした'
+      setMfa({ mode: 'enroll', factorId: e.id, qr: e.totp.qr_code, secret: e.totp.secret, uri: e.totp.uri })
+    }
+    setAuth('mfa')
+    return null
+  }, [])
+
+  const verifyCode = useCallback(
+    async (code: string) => {
+      if (!sb || !mfa || !pending.current) return 'もう一度ログインしてください'
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: mfa.factorId, code: code.replace(/\s/g, '') })
+      if (error) return 'コードが違うか、時間切れです。アプリに出ている今のコードを入れてください'
+      const { key, uid } = pending.current
+      pending.current = null
+      return finishLogin(key, uid)
+    },
+    [mfa, finishLogin],
+  )
+
+  /** コード入力をやめてIDとパスワードの画面に戻る（端末内のデータは消さない） */
+  const cancelMfa = useCallback(async () => {
+    pending.current = null
+    setMfa(null)
+    await sb?.auth.signOut()
+    setAuth('signedOut')
+  }, [])
 
   const signOut = useCallback(async () => {
     clearTimeout(timer.current)
@@ -195,6 +247,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     storage.clear()
     dataRef.current = null
     setData(null)
+    pending.current = null
+    setMfa(null)
     setAuth('signedOut')
   }, [])
 
@@ -243,7 +297,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const syncNow = useCallback(() => void runSync(), [runSync])
 
   return (
-    <Ctx.Provider value={{ data, today, fc, update, replace, toast, toasts, saveError, auth, sync, signIn, signOut, syncNow }}>
+    <Ctx.Provider value={{ data, today, fc, update, replace, toast, toasts, saveError, auth, sync, signIn, mfa, verifyCode, cancelMfa, signOut, syncNow }}>
       {children}
     </Ctx.Provider>
   )

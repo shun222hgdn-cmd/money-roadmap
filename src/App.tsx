@@ -46,7 +46,7 @@ export default function App() {
         <LoaderCircle className="animate-spin" />
       </div>
     )
-  if (auth === 'signedOut') return <Login />
+  if (auth === 'signedOut' || auth === 'mfa') return <Login />
   if (!data) return <Setup />
   const page = NAV.find((n) => n.route === route)!
 

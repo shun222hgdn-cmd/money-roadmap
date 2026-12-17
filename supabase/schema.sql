@@ -19,3 +19,9 @@ create policy "own row delete" on public.money_roadmap for delete to authenticat
 
 revoke all on public.money_roadmap from anon;
 grant select, insert, update, delete on public.money_roadmap to authenticated;
+
+-- 2段階認証（認証アプリのコード）まで済んだログインでなければ、行を読めず書けない
+drop policy if exists "require 2fa" on public.money_roadmap;
+create policy "require 2fa" on public.money_roadmap as restrictive for all to authenticated
+  using ((auth.jwt() ->> 'aal') = 'aal2')
+  with check ((auth.jwt() ->> 'aal') = 'aal2');
