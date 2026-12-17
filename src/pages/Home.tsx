@@ -51,10 +51,13 @@ export function Home() {
         </Notice>
       )}
 
-      <Card className="!py-2">
-        <BillRow label="今月末のカード" sub={`${formatMonthJa(billNow.month)}分`} b={billNow} included={billNow.date <= data.balance.date} onEdit={() => setBillEdit(billNow)} />
-        <BillRow label="来月末のカード" sub={`${formatMonthJa(billNext.month)}分`} b={billNext} onEdit={() => setBillEdit(billNext)} />
-      </Card>
+      {/* 0円の引き落としは出さない。両方0円なら欄ごと隠す */}
+      {(billNow.amount !== 0 || billNext.amount !== 0) && (
+        <Card className="!py-2">
+          {billNow.amount !== 0 && <BillRow label="今月末のカード" sub={`${formatMonthJa(billNow.month)}分`} b={billNow} included={billNow.date <= data.balance.date} onEdit={() => setBillEdit(billNow)} />}
+          {billNext.amount !== 0 && <BillRow label="来月末のカード" sub={`${formatMonthJa(billNext.month)}分`} b={billNext} onEdit={() => setBillEdit(billNext)} />}
+        </Card>
+      )}
 
       {/* 自由に使えるお金 */}
       <Card>
