@@ -75,7 +75,7 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
             <span className={below ? 'text-amber-600' : ''}>月末 {yen(m.end)}{below && '（目標より少ない）'}</span>
           </div>
           <ul className="divide-y divide-slate-100 dark:divide-white/5">
-            {m.entries.map((e: Entry) => e.type === 'bill' ? (
+            {m.entries.filter((e) => !e.card).map((e: Entry) => e.type === 'bill' ? (
               <CardBox key={e.key} e={e} onForm={onForm} />
             ) : (
               <li key={e.key} className={cx('py-2 text-sm', (!e.counted || e.card) && 'opacity-60')}>
