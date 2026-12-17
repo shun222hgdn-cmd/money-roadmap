@@ -187,8 +187,8 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
         <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <CreditCard size={14} className="shrink-0 text-violet-500" />
-          <span className="truncate">カード引き落とし</span>
-          <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分・{uses.length}件</span>
+          <span className="truncate">カードの固定以外の引き落とし</span>
+          <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分</span>
         </span>
         <span className="num font-semibold">−{yen(b.amount)}</span>
         <ChevronDown size={15} className={cx('text-slate-400 transition', open && 'rotate-180')} />
@@ -197,7 +197,7 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
       {open && (
         <div className="mt-2 ml-12 space-y-2 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-inset ring-violet-200/60 dark:bg-violet-400/5 dark:ring-violet-300/15">
           <ul className="space-y-1">
-            {uses.map((x) => (
+            {[...uses.filter((x) => x.type !== 'fixed'), ...uses.filter((x) => x.type === 'fixed')].map((x) => (
               <li key={x.key}>
                 <button
                   className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5"
