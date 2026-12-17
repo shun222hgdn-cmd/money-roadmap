@@ -29,7 +29,7 @@ export function Setup() {
         plan: { endDate, target },
         fixed: [],
         variable: [],
-        cardBills: card ? { [addMonths(monthOf(today), -1)]: card } : {},
+        cardExtra: card ? { [addMonths(monthOf(today), -1)]: card } : {},
         theme: 'system',
         updatedAt: now,
       },

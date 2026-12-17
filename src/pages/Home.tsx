@@ -147,10 +147,10 @@ function BillEditor({ b, onDone }: { b: CardBill; onDone: () => void }) {
   const [amount, setAmount] = useState<number | null>(b.amount)
   const set = (v: number | undefined) => {
     update((d) => {
-      const cardBills = { ...d.cardBills }
-      if (v === undefined) delete cardBills[b.month]
-      else cardBills[b.month] = v
-      return { ...d, cardBills }
+      const cardExtra = { ...d.cardExtra }
+      if (v === undefined || v === b.used) delete cardExtra[b.month]
+      else cardExtra[b.month] = v - b.used
+      return { ...d, cardExtra }
     }, v === undefined ? '自動計算に戻しました' : '引き落とし額を変更しました')
     onDone()
   }

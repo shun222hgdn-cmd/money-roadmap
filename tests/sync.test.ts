@@ -79,7 +79,7 @@ function device(srv: ReturnType<typeof server>) {
         plan: { endDate: '2028-02-29', target: 100000 },
         fixed: [],
         variable: [],
-        cardBills: {},
+        cardExtra: {},
         theme: 'system',
         updatedAt: at,
       }
@@ -196,7 +196,7 @@ describe('パスワード付きバックアップ', () => {
     plan: { endDate: '2028-02-29', target: 100000 },
     fixed: [],
     variable: [],
-    cardBills: {},
+    cardExtra: {},
     theme: 'system',
     updatedAt: '2026-12-31T00:00:00.000Z',
   }

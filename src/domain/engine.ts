@@ -56,7 +56,9 @@ export interface CardBill {
   amount: number
   /** 登録したカード利用の合計 */
   used: number
-  /** 金額を手入力したか */
+  /** 登録していない分（明細に合わせた差） */
+  extra: number
+  /** 明細に合わせて差を入れたか */
   manual: boolean
 }
 
@@ -163,7 +165,7 @@ export function buildEntries(data: AppData): Entry[] {
 }
 
 /** 利用月ごとのカード代。残高を合わせた月の前月の利用分から、最終月の利用分まで */
-function cardBills(data: AppData, entries: Entry[]): CardBill[] {
+export function cardBills(data: AppData, entries: Entry[]): CardBill[] {
   const from = addMonths(monthOf(data.balance.date), -1)
   const to = monthOf(data.plan.endDate)
   const used = new Map<YearMonth, number>()
@@ -171,8 +173,8 @@ function cardBills(data: AppData, entries: Entry[]): CardBill[] {
   // 期間外の変動カード利用（最終日より後）は buildEntries に入らないので数えない
   return monthRange(from, to).map((m) => {
     const u = used.get(m) ?? 0
-    const manual = data.cardBills?.[m] !== undefined
-    return { month: m, date: endOfMonth(addMonths(m, 1)), amount: manual ? data.cardBills[m] : u, used: u, manual }
+    const extra = data.cardExtra?.[m] ?? 0
+    return { month: m, date: endOfMonth(addMonths(m, 1)), amount: u + extra, used: u, extra, manual: extra !== 0 }
   })
 }
 
@@ -184,8 +186,8 @@ export function forecast(data: AppData, today: ISODate): Forecast {
   const bill = (m: YearMonth): CardBill => {
     const found = bills.find((b) => b.month === m)
     if (found) return found
-    const manual = data.cardBills?.[m] !== undefined
-    return { month: m, date: endOfMonth(addMonths(m, 1)), amount: manual ? data.cardBills[m] : 0, used: 0, manual }
+    const extra = data.cardExtra?.[m] ?? 0
+    return { month: m, date: endOfMonth(addMonths(m, 1)), amount: extra, used: 0, extra, manual: extra !== 0 }
   }
 
   // 日付ごとの残高

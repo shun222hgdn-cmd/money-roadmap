@@ -12,7 +12,7 @@ function spec(): AppData {
     id, name, kind, amount, date, done: false, createdAt: '2026-12-01T00:00:00.000Z',
   })
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     name: '',
     balance: { date: '2026-12-31', bank: 120000, cardUnpaid: 0, setAt: '2026-12-31T00:00:00.000Z' },
     plan: { endDate: '2028-02-29', target: 100000 },
@@ -27,7 +27,7 @@ function spec(): AppData {
       f('gym', 'ジム', 'expense', 5000, 31, '2027-01', '2027-02'),
     ],
     variable: [v('support', '臨時収入', 'income', 50000, '2027-07-05'), v('repay', '返済', 'expense', 200000, '2027-12-31')],
-    cardBills: {},
+    cardExtra: {},
     theme: 'system',
     updatedAt: '2026-12-17T00:00:00.000Z',
   }
@@ -81,7 +81,7 @@ describe('仕様の確認ケース', () => {
 
   it('12月のカード利用分を1月末の引き落とし額として設定できる', () => {
     const d = spec()
-    d.cardBills['2026-12'] = 30000
+    d.cardExtra['2026-12'] = 30000
     const fc = forecast(d, TODAY)
     expect(fc.bill('2026-12')).toMatchObject({ date: '2027-01-31', amount: 30000, manual: true })
     expect(fc.balanceAt('2027-01-30')).toBe(base.balanceAt('2027-01-30'))
@@ -110,13 +110,35 @@ describe('仕様の確認ケース', () => {
   })
 })
 
-describe('旧形式（v2）のデータ', () => {
-  it('消さずに今の形式へ移す', () => {
+describe('カードの箱', () => {
+  it('明細に合わせたあとでカード支出を入れると、引き落とし額が増える', () => {
+    const d = spec()
+    d.cardExtra['2026-12'] = 30000
+    const fc = forecast(add(d, { kind: 'expense', amount: 5000, date: '2026-12-20', payment: 'card' }), TODAY)
+    expect(fc.bill('2026-12')).toMatchObject({ amount: 35000, used: 5000, extra: 30000 })
+  })
+})
+
+describe('旧形式のデータ', () => {
+  it('v2を消さずに今の形式へ移す', () => {
     const old = { ...spec(), schemaVersion: 2 } as Partial<AppData>
-    delete old.cardBills
+    delete old.cardExtra
     const d = migrate(old as AppData)
-    expect(d.schemaVersion).toBe(3)
-    expect(d.cardBills).toEqual({})
+    expect(d.schemaVersion).toBe(4)
+    expect(d.cardExtra).toEqual({})
     expect(d.fixed).toHaveLength(8)
+  })
+
+  it('v3の手入力した引き落とし額は、そのままの金額で残る', () => {
+    const d0 = spec()
+    const before = forecast(d0, TODAY).bill('2027-01')
+    const old = { ...d0, schemaVersion: 3, cardBills: { '2026-11': 56250, '2027-01': 20000 } } as unknown as AppData
+    delete (old as Partial<AppData>).cardExtra
+    const d = migrate(old)
+    expect(d.schemaVersion).toBe(4)
+    const fc = forecast(d, TODAY)
+    expect(fc.bill('2026-11').amount).toBe(56250)
+    expect(fc.bill('2027-01')).toMatchObject({ amount: 20000, used: before.used })
+    expect('cardBills' in d).toBe(false)
   })
 })

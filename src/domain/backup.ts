@@ -1,6 +1,7 @@
 /** バックアップ（JSON）の書き出し・読み込み */
 import { decrypt, deriveKey, encrypt } from '../sync/crypto'
 import { isValidDate, isValidMonth } from './dates'
+import { buildEntries } from './engine'
 import { SCHEMA_VERSION, type AppData } from './types'
 
 export const BACKUP_NOTICE = 'このファイルには残高や収支などの個人情報が含まれます。公開の場所に置かないでください。'
@@ -13,8 +14,17 @@ export function exportBackup(data: AppData): string {
 export function migrate<T>(d: T): T {
   const x = d as unknown as AppData
   if (!x || typeof x !== 'object') return d
-  if (x.schemaVersion === 2) x.schemaVersion = SCHEMA_VERSION
-  x.cardBills ??= {}
+  if (x.schemaVersion === 2 || x.schemaVersion === 3) {
+    // v3まで: cardBills = 引き落とし額そのもの（手入力）。v4: cardExtra = 登録したカード利用に足す分
+    const old = (x as unknown as { cardBills?: Record<string, number> }).cardBills ?? {}
+    x.cardExtra = {}
+    const used = new Map<string, number>()
+    for (const e of buildEntries({ ...x, cardExtra: {} })) if (e.card) used.set(e.date.slice(0, 7), (used.get(e.date.slice(0, 7)) ?? 0) - e.signed)
+    for (const [m, v] of Object.entries(old)) if (v - (used.get(m) ?? 0) !== 0) x.cardExtra[m] = v - (used.get(m) ?? 0)
+    delete (x as unknown as { cardBills?: unknown }).cardBills
+    x.schemaVersion = SCHEMA_VERSION
+  }
+  x.cardExtra ??= {}
   // 名前は使わない・保存しない（個人情報を減らす）
   x.name = ''
   x.theme ??= 'system'

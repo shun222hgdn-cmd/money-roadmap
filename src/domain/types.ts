@@ -6,7 +6,7 @@ import type { ISODate, YearMonth } from './dates'
  * - 変動: 1回だけの収入・支出（日々の出費、臨時収入、返済、旅行など）。予定も記録できる
  */
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export type Kind = 'income' | 'expense'
 
@@ -70,8 +70,12 @@ export interface AppData {
   plan: Plan
   fixed: FixedItem[]
   variable: VariableItem[]
-  /** カード引き落とし額の手入力（キー=利用月、値=翌月末に引かれる額）。なければ登録したカード利用の合計 */
-  cardBills: Record<YearMonth, number>
+  /**
+   * カード明細の「登録していない分」（キー=利用月）。
+   * 翌月末の引き落とし額 = その月に登録したカード利用の合計 + この額。
+   * カード利用を足していくと引き落とし額も増える
+   */
+  cardExtra: Record<YearMonth, number>
   theme: 'system' | 'light' | 'dark'
   updatedAt: string
 }

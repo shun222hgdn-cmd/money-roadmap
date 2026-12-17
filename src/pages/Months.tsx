@@ -1,9 +1,9 @@
-import { ChevronDown, Pencil, RotateCcw } from 'lucide-react'
+import { ChevronDown, CreditCard, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { ItemForm, type FormTarget } from '../components/ItemForm'
 import { Button, Card, Modal, MoneyInput, PageHeader, Pill, cx } from '../components/ui'
-import { dateInMonth, formatDateShort, formatMonthJa, monthOf } from '../domain/dates'
-import type { Entry, MonthSummary } from '../domain/engine'
+import { dateInMonth, endOfMonth, formatDateShort, formatMonthJa, monthOf } from '../domain/dates'
+import { uid, type Entry, type MonthSummary } from '../domain/engine'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
 
@@ -29,15 +29,6 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
   const { data, update, today } = useApp()
   const [edit, setEdit] = useState<{ key: string; amount: number | null } | null>(null)
   const below = m.end < data.plan.target
-
-  // カード引き落とし額の手入力（キー=利用月）。undefined で自動計算に戻す
-  const setBill = (usageMonth: string, value: number | null | undefined) =>
-    update((d) => {
-      const cardBills = { ...d.cardBills }
-      if (value === undefined || value === null) delete cardBills[usageMonth]
-      else cardBills[usageMonth] = value
-      return { ...d, cardBills }
-    }, value === undefined ? '自動計算に戻しました' : '引き落とし額を変更しました')
 
   const setOverride = (itemId: string, value: number | null | undefined) =>
     update((d) => ({
@@ -84,17 +75,19 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
             <span className={below ? 'text-amber-600' : ''}>月末 {yen(m.end)}{below && '（目標より少ない）'}</span>
           </div>
           <ul className="divide-y divide-slate-100 dark:divide-white/5">
-            {m.entries.map((e: Entry) => (
+            {m.entries.map((e: Entry) => e.type === 'bill' ? (
+              <CardBox key={e.key} e={e} onForm={onForm} />
+            ) : (
               <li key={e.key} className={cx('py-2 text-sm', (!e.counted || e.card) && 'opacity-60')}>
                 <div className="flex items-center gap-2">
                   <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1 truncate">
                       {e.name}
-                      {e.type !== 'bill' && <Pill>{e.type === 'fixed' ? '固定' : '変動'}</Pill>}
+                      <Pill>{e.type === 'fixed' ? '固定' : '変動'}</Pill>
                       {e.card && <Pill>カード・翌月末に引落</Pill>}
                       {e.type === 'variable' && e.date > today && <Pill>予定</Pill>}
-                      {e.changed && <Pill className="!bg-amber-100 !text-amber-800">{e.type === 'bill' ? '手入力' : 'この月だけ変更'}</Pill>}
+                      {e.changed && <Pill className="!bg-amber-100 !text-amber-800">この月だけ変更</Pill>}
                     </div>
                     {!e.counted && !e.card && <div className="text-[11px] text-slate-400">残高に含まれている分</div>}
                   </div>
@@ -102,11 +95,7 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
                     {e.signed > 0 ? '+' : '−'}
                     {yen(Math.abs(e.signed))}
                   </span>
-                  {e.type === 'bill' ? (
-                    <Button size="sm" variant="ghost" aria-label="引き落とし額を変える" onClick={() => setEdit({ key: e.key, amount: Math.abs(e.signed) })}>
-                      <Pencil size={13} />
-                    </Button>
-                  ) : e.type === 'variable' ? (
+                  {e.type === 'variable' ? (
                     <Button size="sm" variant="ghost" aria-label="編集" onClick={() => onForm({ type: 'variable', item: data.variable.find((v) => v.id === e.itemId) })}>
                       <Pencil size={13} />
                     </Button>
@@ -116,21 +105,7 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
                     </Button>
                   )}
                 </div>
-                {edit?.key === e.key && e.type === 'bill' && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
-                    <MoneyInput className="w-36" value={edit.amount} onChange={(v) => setEdit({ key: e.key, amount: v })} />
-                    <Button size="sm" variant="primary" disabled={edit.amount === null} onClick={() => { setBill(e.itemId, edit.amount); setEdit(null) }}>
-                      この額にする
-                    </Button>
-                    {e.changed && (
-                      <Button size="sm" variant="ghost" onClick={() => { setBill(e.itemId, undefined); setEdit(null) }}>
-                        <RotateCcw size={13} />
-                        自動計算に戻す
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {edit?.key === e.key && e.type !== 'bill' && (
+                {edit?.key === e.key && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
                     <MoneyInput className="w-36" value={edit.amount} onChange={(v) => setEdit({ key: e.key, amount: v })} />
                     <Button size="sm" variant="primary" disabled={!edit.amount} onClick={() => { setOverride(e.itemId, edit.amount); setEdit(null) }}>
@@ -166,5 +141,114 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
         </div>
       )}
     </Card>
+  )
+}
+
+/**
+ * カード引き落としの「箱」。タップで開くと、その月に使ったカードの支出が並ぶ。
+ * ここに支出を入れていくと、翌月末の引き落とし額にそのまま足される。
+ */
+function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
+  const { data, fc, update, today } = useApp()
+  const usage = e.itemId
+  const b = fc.bill(usage)
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [amount, setAmount] = useState<number | null>(null)
+  const defaultDate = monthOf(today) === usage ? today : today > endOfMonth(usage) ? endOfMonth(usage) : dateInMonth(usage, 1)
+  const [date, setDate] = useState(defaultDate)
+  const [fix, setFix] = useState<number | null>(null)
+  const uses = fc.entries.filter((x) => x.card && monthOf(x.date) === usage)
+
+  const add = () => {
+    if (!amount || amount <= 0) return
+    const d0 = date.slice(0, 7) === usage ? date : defaultDate
+    update((d) => ({
+      ...d,
+      variable: [
+        ...d.variable,
+        { id: uid(), name: name.trim() || 'カード', kind: 'expense', amount, date: d0, done: d0 <= today, payment: 'card', createdAt: new Date().toISOString() },
+      ],
+    }), `カードに ${yen(amount)} を追加しました`)
+    setName('')
+    setAmount(null)
+  }
+  const setExtra = (v: number | undefined) =>
+    update((d) => {
+      const cardExtra = { ...d.cardExtra }
+      if (v === undefined || v === 0) delete cardExtra[usage]
+      else cardExtra[usage] = v
+      return { ...d, cardExtra }
+    }, v === undefined ? '明細との差を消しました' : '明細の額に合わせました')
+
+  return (
+    <li className="py-2 text-sm">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left" aria-expanded={open}>
+        <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <CreditCard size={14} className="shrink-0 text-violet-500" />
+          <span className="truncate">カード引き落とし</span>
+          <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分・{uses.length}件</span>
+        </span>
+        <span className="num font-semibold">−{yen(b.amount)}</span>
+        <ChevronDown size={15} className={cx('text-slate-400 transition', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div className="mt-2 ml-12 space-y-2 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-inset ring-violet-200/60 dark:bg-violet-400/5 dark:ring-violet-300/15">
+          <ul className="space-y-1">
+            {uses.map((x) => (
+              <li key={x.key}>
+                <button
+                  className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5"
+                  onClick={() => onForm(x.type === 'fixed' ? { type: 'fixed', item: data.fixed.find((f) => f.id === x.itemId) } : { type: 'variable', item: data.variable.find((v) => v.id === x.itemId) })}
+                >
+                  <span className="num w-9 shrink-0 text-xs text-slate-500">{formatDateShort(x.date)}</span>
+                  <span className="min-w-0 flex-1 truncate">{x.name}{x.type === 'fixed' && <span className="ml-1 text-[11px] text-slate-400">固定</span>}</span>
+                  <span className="num">{yen(Math.abs(x.signed))}</span>
+                </button>
+              </li>
+            ))}
+            {b.extra !== 0 && (
+              <li className="flex items-center gap-2 px-1 py-1 text-slate-500">
+                <span className="w-9 shrink-0" />
+                <span className="flex-1">明細との差（手入力）</span>
+                <span className="num">{b.extra < 0 ? '−' : ''}{yen(Math.abs(b.extra))}</span>
+                <button className="text-xs text-slate-400 underline" onClick={() => setExtra(undefined)}>消す</button>
+              </li>
+            )}
+            {uses.length === 0 && b.extra === 0 && <li className="px-1 py-1 text-xs text-slate-400">まだ入っていません</li>}
+          </ul>
+          <div className="flex justify-between border-t border-violet-200/60 px-1 pt-2 font-semibold dark:border-white/10">
+            <span>合計（{formatDateShort(b.date)}に引き落とし）</span>
+            <span className="num">{yen(b.amount)}</span>
+          </div>
+
+          <div className="space-y-2 border-t border-violet-200/60 pt-2 dark:border-white/10">
+            <div className="text-xs font-semibold text-violet-700 dark:text-violet-300">カードの支出を入れる</div>
+            <input className="field w-full" placeholder="なにに使った？（なくてもOK）" value={name} onChange={(ev) => setName(ev.target.value)} />
+            <div className="flex gap-2">
+              <MoneyInput className="min-w-0 flex-1" value={amount} onChange={setAmount} />
+              <input type="date" className="field w-36" value={date} min={dateInMonth(usage, 1)} max={endOfMonth(usage)} onChange={(ev) => setDate(ev.target.value || defaultDate)} />
+            </div>
+            <Button variant="primary" className="w-full" disabled={!amount} onClick={add}>
+              <Plus size={15} />
+              箱に入れる
+            </Button>
+          </div>
+
+          <details className="pt-1 text-xs text-slate-500">
+            <summary className="cursor-pointer">明細の金額に合わせる</summary>
+            <p className="mt-1">登録していない分を差としておぎないます。あとで支出を入れると、そのぶん合計が増えます。</p>
+            <div className="mt-2 flex gap-2">
+              <MoneyInput className="min-w-0 flex-1" value={fix} onChange={setFix} />
+              <Button size="sm" disabled={fix === null} onClick={() => { if (fix !== null) { setExtra(fix - b.used); setFix(null) } }}>
+                この額にする
+              </Button>
+            </div>
+          </details>
+        </div>
+      )}
+    </li>
   )
 }
