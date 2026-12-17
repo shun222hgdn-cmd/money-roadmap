@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ItemForm, type FormTarget } from '../components/ItemForm'
-import { Button, Card, Empty, Modal, PageHeader, Pill, Segmented, cx } from '../components/ui'
+import { Button, Card, Empty, LeavesPill, Modal, PageHeader, Segmented, cx } from '../components/ui'
 import { formatDateJa, formatMonthJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import type { FixedItem, Kind, VariableItem } from '../domain/types'
@@ -64,9 +64,12 @@ function FixedList({ kind, items, onEdit, onAdd }: { kind: Kind; items: FixedIte
             <li key={f.id}>
               <button onClick={() => onEdit(f)} className="flex w-full items-center gap-3 py-2.5 text-left">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{f.name}</div>
+                  <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                    {f.name}
+                    {kind === 'expense' && <LeavesPill card={f.payment === 'card'} />}
+                  </div>
                   <div className="text-xs text-slate-500">
-                    {f.payment === 'card' ? 'カード（翌月末に引落）' : `毎月${f.day >= 31 ? '末' : `${f.day}日`}`}・{formatMonthJa(f.startMonth)}〜{f.endMonth ? formatMonthJa(f.endMonth) : 'ずっと'}
+                    {f.payment === 'card' ? 'カード' : `毎月${f.day >= 31 ? '末' : `${f.day}日`}`}・{formatMonthJa(f.startMonth)}〜{f.endMonth ? formatMonthJa(f.endMonth) : 'ずっと'}
                   </div>
                 </div>
                 <span className={cx('num font-semibold', kind === 'income' && 'text-emerald-600 dark:text-emerald-400')}>
@@ -91,7 +94,7 @@ function VariableList({ kind, items, today, onEdit, onAdd }: { kind: Kind; items
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
             {v.name}
-            {v.payment === 'card' && <Pill>カード</Pill>}
+            {kind === 'expense' && <LeavesPill card={v.payment === 'card'} date={v.date} />}
           </div>
           <div className="truncate text-xs text-slate-500">
             {formatDateJa(v.date)}

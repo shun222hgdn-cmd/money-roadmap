@@ -1,7 +1,7 @@
 import { ChevronDown, CreditCard, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { ItemForm, type FormTarget } from '../components/ItemForm'
-import { Button, Card, Modal, MoneyInput, PageHeader, Pill, cx } from '../components/ui'
+import { Button, Card, LeavesPill, Modal, MoneyInput, PageHeader, Pill, cx } from '../components/ui'
 import { dateInMonth, endOfMonth, formatDateShort, formatMonthJa, monthOf } from '../domain/dates'
 import { uid, type Entry, type MonthSummary } from '../domain/engine'
 import { yen } from '../domain/money'
@@ -85,7 +85,7 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
                     <div className="flex flex-wrap items-center gap-1 truncate">
                       {e.name}
                       <Pill>{e.type === 'fixed' ? '固定' : '変動'}</Pill>
-                      {e.card && <Pill>カード・翌月末に引落</Pill>}
+                      {e.kind === 'expense' && <LeavesPill card={e.card} date={e.date} />}
                       {e.type === 'variable' && e.date > today && <Pill>予定</Pill>}
                       {e.changed && <Pill className="!bg-amber-100 !text-amber-800">この月だけ変更</Pill>}
                     </div>

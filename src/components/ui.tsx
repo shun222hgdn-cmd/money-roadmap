@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { addMonths, monthOf } from '../domain/dates'
 import { parseYen, yen } from '../domain/money'
 export type Level = 'good' | 'warn' | 'bad' | 'done'
 
@@ -73,6 +74,20 @@ export function StatusBadge({ level, children }: { level: Level | 'info'; childr
 
 export function Pill({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cx('inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300', className)}>{children}</span>
+}
+
+/**
+ * 支出が銀行から「いつ」へるかの色分け。
+ * 銀行・現金 = その月にへる（オレンジ）／ カード = 翌月末にへる（むらさき）
+ */
+export function LeavesPill({ card, date }: { card: boolean; date?: string }) {
+  const m = date ? Number(monthOf(date).slice(5)) : null
+  const next = date ? Number(addMonths(monthOf(date), 1).slice(5)) : null
+  return card ? (
+    <Pill className="!bg-violet-100 !text-violet-700 dark:!bg-violet-400/15 dark:!text-violet-300">{next ? `${next}月末にへる` : 'カード・翌月末にへる'}</Pill>
+  ) : (
+    <Pill className="!bg-orange-100 !text-orange-700 dark:!bg-orange-400/15 dark:!text-orange-300">{m ? `${m}月にへる` : 'その月にへる'}</Pill>
+  )
 }
 
 export function Progress({ value, max, level = 'good', label }: { value: number; max: number; level?: Level; label?: string }) {
