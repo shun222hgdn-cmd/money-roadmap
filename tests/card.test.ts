@@ -119,28 +119,13 @@ describe('カードの箱', () => {
   })
 })
 
-describe('カードの固定費は前月の利用分から', () => {
-  const withSub = () => {
+describe('カードの固定費', () => {
+  it('12月から使うカード固定費は1月末の引き落としに入り、11月分（12月末）には入らない', () => {
     const d = spec()
     d.fixed.push({ id: 'sub', name: 'サブスク', kind: 'expense', amount: 1500, day: 5, startMonth: '2026-12', overrides: {}, payment: 'card' })
-    return d
-  }
-  it('残高を合わせた月に続いている固定費は、前月分（その月末の引き落とし）にも入る', () => {
-    const fc = forecast(withSub(), TODAY)
-    expect(fc.bill('2026-11')).toMatchObject({ used: 1500, amount: 1500 })
-    expect(fc.bill('2026-12').used).toBe(1500)
-  })
-  it('v4で前月分を手入力していたら、合計は変わらない', () => {
-    const old = { ...withSub(), schemaVersion: 4, cardExtra: { '2026-11': 56250 } } as AppData
-    const d = migrate(old)
-    expect(d.schemaVersion).toBe(5)
-    expect(d.cardExtra['2026-11']).toBe(56250 - 1500)
-    expect(forecast(d, TODAY).bill('2026-11').amount).toBe(56250)
-  })
-  it('v3から移しても合計は変わらない', () => {
-    const old = { ...withSub(), schemaVersion: 3, cardBills: { '2026-11': 56250 } } as unknown as AppData
-    delete (old as Partial<AppData>).cardExtra
-    expect(forecast(migrate(old), TODAY).bill('2026-11').amount).toBe(56250)
+    const fc = forecast(d, TODAY)
+    expect(fc.bill('2026-12')).toMatchObject({ date: '2027-01-31', used: 1500 })
+    expect(fc.bill('2026-11').used).toBe(0)
   })
 })
 

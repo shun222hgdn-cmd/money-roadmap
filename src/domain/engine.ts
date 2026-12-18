@@ -94,14 +94,6 @@ export function fixedAmount(item: FixedItem, month: YearMonth): number | null {
   return o ?? item.amount
 }
 
-/** 前月分: 残高を合わせた月に続いている固定費なら、前月も使っていたものとして数える */
-function prevCardAmount(f: FixedItem, prev: YearMonth, start: YearMonth): number | null {
-  if (f.startMonth > start || (f.endMonth && f.endMonth < prev)) return null
-  const o = f.overrides[prev]
-  if (o === null) return null
-  return o ?? f.amount
-}
-
 function counts(data: AppData, date: ISODate, createdAt?: string): boolean {
   const b = data.balance.date
   if (date > b) return true
@@ -114,12 +106,9 @@ export function buildEntries(data: AppData): Entry[] {
   const out: Entry[] = []
   const start = monthOf(data.balance.date)
   const end = monthOf(data.plan.endDate)
-  // カード払いの固定費は、残高を合わせた月の前月の利用分（その月末に引かれる）からも数える
-  const prev = addMonths(start, -1)
   for (const f of data.fixed) {
-    const card = isCard(f.kind, f.payment)
-    for (const m of card ? [prev, ...monthRange(start, end)] : monthRange(start, end)) {
-      const amt = m === prev ? prevCardAmount(f, prev, start) : fixedAmount(f, m)
+    for (const m of monthRange(start, end)) {
+      const amt = fixedAmount(f, m)
       if (amt === null || amt === 0) continue
       const date = dateInMonth(m, f.day)
       if (date > data.plan.endDate) continue

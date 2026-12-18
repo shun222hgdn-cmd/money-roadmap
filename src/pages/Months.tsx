@@ -209,7 +209,8 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
 
   return (
     <>
-    {(
+    {/* 残高を合わせた月より前の利用分は固定を数えないので出さない */}
+    {usage >= monthOf(data.balance.date) && (
       <li className="py-2 text-sm">
         <button onClick={() => setOpenFixed(!openFixed)} className="flex w-full items-center gap-2 text-left" aria-expanded={openFixed}>
           <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
