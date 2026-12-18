@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, ChevronRight, Info, X, XCircle } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { addMonths, monthOf } from '../domain/dates'
 import { parseYen, yen } from '../domain/money'
 export type Level = 'good' | 'warn' | 'bad' | 'done'
@@ -242,7 +243,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
     }
   }, [open, onClose])
   if (!open) return null
-  return (
+  // body 直下に出す。ぼかし（backdrop-filter）のある親の中に置くと、その枠の中に閉じ込められてしまうため
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
       <div className={cx('relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] border-t border-white/60 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0f1828]', 'max-w-md')}>
@@ -258,7 +260,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
         <div className="flex-1 overflow-y-auto px-5 pb-4">{children}</div>
         {footer && <footer className="safe-bottom flex gap-2 border-t border-slate-100 px-5 py-3 dark:border-white/10">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
