@@ -52,6 +52,12 @@ export function Months() {
 function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummary; max: number; open: boolean; onToggle: () => void; onForm: (f: FormTarget) => void; current: boolean }) {
   const { data, update, today } = useApp()
   const [edit, setEdit] = useState<{ key: string; amount: number | null; date: string } | null>(null)
+  // 月を閉じたら、開いていた「この月だけ変更」も閉じる（次に開いたときは閉じた状態）
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setEdit(null)
+  }
   const { restore } = useDetach()
   const below = m.end < data.plan.target
 
