@@ -45,6 +45,8 @@ export interface VariableItem {
   memo?: string
   /** 支出の払い方（なし=現金・銀行） */
   payment?: Payment
+  /** 固定をその月だけ解除して作ったもの（"固定のid@月"）。戻すときに消す */
+  fromFixed?: string
   createdAt: string
 }
 

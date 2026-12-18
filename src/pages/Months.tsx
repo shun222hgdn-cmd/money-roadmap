@@ -1,11 +1,48 @@
-import { ChevronDown, CreditCard, Pencil, Plus, RotateCcw } from 'lucide-react'
+import { ChevronDown, CreditCard, Pencil, Plus, RotateCcw, Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { ItemForm, type FormTarget } from '../components/ItemForm'
 import { Button, Card, LeavesPill, Modal, MoneyInput, PageHeader, Pill, cx } from '../components/ui'
 import { dateInMonth, endOfMonth, formatDateShort, formatMonthJa, monthOf } from '../domain/dates'
 import { uid, type Entry, type MonthSummary } from '../domain/engine'
+import type { VariableItem } from '../domain/types'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
+
+/**
+ * 固定の収支を「その月だけ」解除して、1回だけの収支（変動）にする。
+ * 固定の方はその月だけ「なし」にするので、ほかの月には影響しない。
+ */
+function useDetach() {
+  const { data, update, today } = useApp()
+  const detach = (e: Entry): VariableItem | null => {
+    const f = data.fixed.find((x) => x.id === e.itemId)
+    if (!f) return null
+    const month = monthOf(e.date)
+    const item: VariableItem = {
+      id: uid(), name: f.name, kind: f.kind, amount: Math.abs(e.signed), date: e.date, done: e.date <= today,
+      payment: f.payment, fromFixed: `${f.id}@${month}`, createdAt: new Date().toISOString(),
+    }
+    update((d) => ({
+      ...d,
+      fixed: d.fixed.map((x) => (x.id === f.id ? { ...x, overrides: { ...x.overrides, [month]: null } } : x)),
+      variable: [...d.variable, item],
+    }), `${monthOf(e.date).slice(5).replace(/^0/, '')}月の「${f.name}」を固定から外しました`)
+    return item
+  }
+  /** 解除を戻す: 固定に戻し、解除で作った分は消す */
+  const restore = (fixedId: string, month: string) =>
+    update((d) => ({
+      ...d,
+      fixed: d.fixed.map((x) => {
+        if (x.id !== fixedId) return x
+        const overrides = { ...x.overrides }
+        delete overrides[month]
+        return { ...x, overrides }
+      }),
+      variable: d.variable.filter((v) => v.fromFixed !== `${fixedId}@${month}`),
+    }), '固定に戻しました')
+  return { detach, restore }
+}
 
 export function Months() {
   const { fc, today } = useApp()
@@ -34,6 +71,7 @@ export function Months() {
 function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummary; max: number; open: boolean; onToggle: () => void; onForm: (f: FormTarget) => void; current: boolean }) {
   const { data, update, today } = useApp()
   const [edit, setEdit] = useState<{ key: string; amount: number | null } | null>(null)
+  const { detach, restore } = useDetach()
   const below = m.end < data.plan.target
 
   const setOverride = (itemId: string, value: number | null | undefined) =>
@@ -92,7 +130,7 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1 truncate">
                       {e.name}
-                      <Pill>{e.type === 'fixed' ? '固定' : '変動'}</Pill>
+                      <Pill>{e.type === 'fixed' ? '固定' : data.variable.find((v) => v.id === e.itemId)?.fromFixed ? '固定を解除' : '変動'}</Pill>
                       {e.kind === 'expense' && <LeavesPill card={e.card} date={e.date} />}
                       {e.type === 'variable' && e.date > today && <Pill>予定</Pill>}
                       {e.changed && <Pill className="!bg-amber-100 !text-amber-800">この月だけ変更</Pill>}
@@ -122,6 +160,10 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
                     <Button size="sm" onClick={() => { setOverride(e.itemId, null); setEdit(null) }}>
                       この月はなし
                     </Button>
+                    <Button size="sm" onClick={() => { const item = detach(e); setEdit(null); if (item) onForm({ type: 'variable', item }) }}>
+                      <Unlink size={13} />
+                      この月だけ固定を解除
+                    </Button>
                     {e.changed && (
                       <Button size="sm" variant="ghost" onClick={() => { setOverride(e.itemId, undefined); setEdit(null) }}>
                         <RotateCcw size={13} />
@@ -132,15 +174,21 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
                 )}
               </li>
             ))}
-            {skipped.map((f) => (
-              <li key={f.id} className="flex items-center gap-2 py-2 text-sm text-slate-400">
-                <span className="flex-1 line-through">{f.name}（{yen(f.amount)}）</span>
-                <Button size="sm" variant="ghost" onClick={() => setOverride(f.id, undefined)}>
-                  <RotateCcw size={13} />
-                  戻す
-                </Button>
-              </li>
-            ))}
+            {skipped.map((f) => {
+              const detached = data.variable.some((v) => v.fromFixed === `${f.id}@${m.month}`)
+              return (
+                <li key={f.id} className="flex items-center gap-2 py-2 text-sm text-slate-400">
+                  <span className="flex-1">
+                    <span className="line-through">{f.name}（{yen(f.amount)}）</span>
+                    {detached && <span className="ml-1 text-[11px]">この月は固定を解除中</span>}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => (detached ? restore(f.id, m.month) : setOverride(f.id, undefined))}>
+                    <RotateCcw size={13} />
+                    固定に戻す
+                  </Button>
+                </li>
+              )
+            })}
             {m.entries.length === 0 && skipped.length === 0 && <li className="py-4 text-center text-sm text-slate-400">この月の収支はありません</li>}
           </ul>
           <Button size="sm" className="mt-2" onClick={() => onForm({ type: 'variable', date: current ? today : dateInMonth(m.month, 15) })}>
@@ -184,13 +232,24 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
   const fixedSum = fixedUses.reduce((t, x) => t + Math.abs(x.signed), 0)
   const boxSum = b.amount - fixedSum
   const edit = (x: Entry) => onForm(x.type === 'fixed' ? { type: 'fixed', item: data.fixed.find((f) => f.id === x.itemId) } : { type: 'variable', item: data.variable.find((v) => v.id === x.itemId) })
+  const { detach } = useDetach()
   const itemRow = (x: Entry) => (
-    <li key={x.key}>
-      <button className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5" onClick={() => edit(x)}>
+    <li key={x.key} className="flex items-center gap-1">
+      <button className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-white/60 dark:hover:bg-white/5" onClick={() => edit(x)}>
         <span className="num w-9 shrink-0 text-xs text-slate-500">{formatDateShort(x.date)}</span>
         <span className="min-w-0 flex-1 truncate">{x.name}</span>
         <span className="num">{yen(Math.abs(x.signed))}</span>
       </button>
+      {x.type === 'fixed' && (
+        <button
+          className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white/60 hover:text-violet-600 dark:hover:bg-white/5"
+          aria-label={`${x.name}をこの月だけ固定から外す`}
+          title="この月だけ固定を解除"
+          onClick={() => { const item = detach(x); if (item) onForm({ type: 'variable', item }) }}
+        >
+          <Unlink size={13} />
+        </button>
+      )}
     </li>
   )
 
@@ -249,7 +308,7 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
                 箱に入れる
               </Button>
             </div>
-            <p className="px-1 text-[11px] text-slate-500">毎月自動で入ります。やめる月や金額を変えるときは、項目をタップ。</p>
+            <p className="px-1 text-[11px] text-slate-500">毎月自動で入ります。項目をタップ＝全部の月を変更。<Unlink size={11} className="mx-0.5 inline" />＝この月だけ固定を外して自由に変更・削除。</p>
           </div>
         )}
       </li>

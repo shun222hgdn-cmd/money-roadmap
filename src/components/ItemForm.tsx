@@ -66,6 +66,7 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
         done,
         memo: vi?.memo,
         payment: pay,
+        ...(vi?.fromFixed ? { fromFixed: vi.fromFixed } : {}),
         createdAt: vi?.createdAt ?? new Date().toISOString(),
       },
     }
