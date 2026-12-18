@@ -1,23 +1,17 @@
-import { CreditCard, Landmark, Pencil, RefreshCw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Landmark, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
-import { Button, Card, Modal, MoneyInput, Notice, StatusBadge, cx } from '../components/ui'
-import { addMonths, formatDateJa, formatMonthJa, monthOf } from '../domain/dates'
-import type { CardBill } from '../domain/engine'
+import { Card, Modal, Notice, StatusBadge, cx } from '../components/ui'
+import { formatDateJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
 
 export function Home() {
   const { data, fc, today } = useApp()
   const [balanceOpen, setBalanceOpen] = useState(false)
-  const [billEdit, setBillEdit] = useState<CardBill | null>(null)
   const ok = fc.margin >= 0
   const end = formatDateJa(data.plan.endDate)
-  const thisMonth = monthOf(today)
-  const billNow = fc.bill(addMonths(thisMonth, -1)) // 今月末に引かれる（先月利用分）
-  const billNext = fc.bill(thisMonth) // 来月末に引かれる（今月利用分）
-  const real = fc.final - fc.unpaidAtEnd
   const now = fc.balanceAt(today)
 
   return (
@@ -51,14 +45,6 @@ export function Home() {
         </Notice>
       )}
 
-      {/* 0円の引き落としは出さない。両方0円なら欄ごと隠す */}
-      {(billNow.amount !== 0 || billNext.amount !== 0) && (
-        <Card className="!py-2">
-          {billNow.amount !== 0 && <BillRow label="今月末のカード" sub={`${formatMonthJa(billNow.month)}分`} b={billNow} included={billNow.date <= data.balance.date} onEdit={() => setBillEdit(billNow)} />}
-          {billNext.amount !== 0 && <BillRow label="来月末のカード" sub={`${formatMonthJa(billNext.month)}分`} b={billNext} onEdit={() => setBillEdit(billNext)} />}
-        </Card>
-      )}
-
       {/* 自由に使えるお金 */}
       <Card>
         <div className="flex items-center justify-between gap-2">
@@ -78,11 +64,7 @@ export function Home() {
             <>月 {yen(Math.ceil(-fc.margin / Math.max(1, fc.monthsLeft)))} ずつ減らす必要があります</>
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Tile label={`${end}の残高`} value={yen(fc.final)} />
-          <Tile label="カード未払いを引くと" value={yen(real)} />
-        </div>
-        <div className="mt-3 text-[11px] text-slate-400">目標：{end}に{yen(data.plan.target)}を残す</div>
+        <div className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-white/[0.06]">目標：{end}に{yen(data.plan.target)}を残す</div>
       </Card>
 
       <Card title="月末の銀行残高">
@@ -92,86 +74,6 @@ export function Home() {
       <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
         <BalanceForm onDone={() => setBalanceOpen(false)} />
       </Modal>
-      <Modal open={billEdit !== null} onClose={() => setBillEdit(null)} title="カードの引き落とし額">
-        {billEdit && <BillEditor b={billEdit} onDone={() => setBillEdit(null)} />}
-      </Modal>
-    </div>
-  )
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200/70 dark:bg-white/[0.04] dark:ring-white/[0.06]">
-      <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="num mt-0.5 text-[17px] font-semibold">{value}</div>
-    </div>
-  )
-}
-
-const TONE = {
-  navy: 'bg-navy-50 text-navy-600 dark:bg-navy-400/15 dark:text-navy-200',
-  violet: 'bg-violet-50 text-violet-600 dark:bg-violet-400/15 dark:text-violet-200',
-  emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300',
-}
-
-function Row({ icon, tone, label, sub, value, big, bad, muted, children }: { icon: ReactNode; tone: keyof typeof TONE; label: string; sub?: string; value: string; big?: boolean; bad?: boolean; muted?: boolean; children?: ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0 dark:border-white/[0.05]">
-      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', TONE[tone])}>{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-slate-700 dark:text-slate-200">{label}</span>
-        {sub && <span className="block text-[11px] text-slate-400">{sub}</span>}
-      </span>
-      <span className="flex items-center gap-0.5">
-        <span className={cx('num font-semibold', big && 'text-lg font-bold', bad && 'text-rose-600', muted && 'text-xs font-medium text-slate-400')}>{value}</span>
-        {children}
-      </span>
-    </div>
-  )
-}
-
-function BillRow({ label, sub, b, onEdit, included }: { label: string; sub: string; b: CardBill; onEdit: () => void; included?: boolean }) {
-  const icon = <CreditCard size={17} />
-  if (included) return <Row icon={icon} tone="violet" label={label} sub={sub} value="引き落とし済み" muted />
-  return (
-    <Row icon={icon} tone="violet" label={label} sub={sub + (b.manual ? '・手入力' : '')} value={yen(b.amount)}>
-      <Button size="sm" variant="ghost" aria-label="引き落とし額を変える" onClick={onEdit}>
-        <Pencil size={13} />
-      </Button>
-    </Row>
-  )
-}
-
-function BillEditor({ b, onDone }: { b: CardBill; onDone: () => void }) {
-  const { update } = useApp()
-  const [amount, setAmount] = useState<number | null>(b.amount)
-  const set = (v: number | undefined) => {
-    update((d) => {
-      const cardExtra = { ...d.cardExtra }
-      if (v === undefined || v === b.used) delete cardExtra[b.month]
-      else cardExtra[b.month] = v - b.used
-      return { ...d, cardExtra }
-    }, v === undefined ? '自動計算に戻しました' : '引き落とし額を変更しました')
-    onDone()
-  }
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600 dark:text-slate-300">
-        {formatMonthJa(b.month)}のカード利用分として、{formatDateJa(b.date)}に銀行から引かれる額です。登録したカード利用の合計は {yen(b.used)} です。
-      </p>
-      <div>
-        <MoneyInput value={amount} onChange={setAmount} autoFocus className="[&_input]:py-3 [&_input]:text-xl [&_input]:font-bold" />
-      </div>
-      <div className="flex gap-2">
-        {b.manual && (
-          <Button onClick={() => set(undefined)}>
-            自動計算に戻す
-          </Button>
-        )}
-        <Button variant="primary" size="lg" className="flex-1" disabled={amount === null} onClick={() => amount !== null && set(amount)}>
-          この額にする
-        </Button>
-      </div>
     </div>
   )
 }
