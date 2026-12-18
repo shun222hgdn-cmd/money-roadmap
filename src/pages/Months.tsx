@@ -51,21 +51,30 @@ export function Months() {
 
 function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummary; max: number; open: boolean; onToggle: () => void; onForm: (f: FormTarget) => void; current: boolean }) {
   const { data, update, today } = useApp()
-  const [edit, setEdit] = useState<{ key: string; amount: number | null } | null>(null)
+  const [edit, setEdit] = useState<{ key: string; amount: number | null; date: string } | null>(null)
   const { restore } = useDetach()
   const below = m.end < data.plan.target
 
-  const setOverride = (itemId: string, value: number | null | undefined) =>
+  /**
+   * その月だけの変更。value: 数値=金額、null=この月はなし、undefined=元に戻す。
+   * date を渡すと、その月だけ日付も変える（ほかの月はそのまま）
+   */
+  const setOverride = (itemId: string, value: number | null | undefined, date?: string) =>
     update((d) => ({
       ...d,
       fixed: d.fixed.map((f) => {
         if (f.id !== itemId) return f
         const overrides = { ...f.overrides }
-        if (value === undefined) delete overrides[m.month]
+        const dayOverrides = { ...f.dayOverrides }
+        if (value === undefined || (value !== null && value === f.amount)) delete overrides[m.month]
         else overrides[m.month] = value
-        return { ...f, overrides }
+        const day = date ? Number(date.slice(8, 10)) : undefined
+        const sameDay = day === undefined || dateInMonth(m.month, day) === dateInMonth(m.month, f.day)
+        if (value === undefined || value === null || sameDay) delete dayOverrides[m.month]
+        else dayOverrides[m.month] = day
+        return { ...f, overrides, dayOverrides }
       }),
-    }), value === undefined ? '元に戻しました' : value === null ? 'この月はなしにしました' : 'この月の金額を変えました')
+    }), value === undefined ? '元に戻しました' : value === null ? 'この月はなしにしました' : 'この月だけ変更しました')
 
   const skipped = data.fixed.filter((f) => f.overrides[m.month] === null)
 
@@ -127,15 +136,24 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
                       <Pencil size={13} />
                     </Button>
                   ) : (
-                    <Button size="sm" variant="ghost" aria-label="この月の金額を変える" onClick={() => setEdit({ key: e.key, amount: Math.abs(e.signed) })}>
+                    <Button size="sm" variant="ghost" aria-label="この月の金額を変える" onClick={() => setEdit({ key: e.key, amount: Math.abs(e.signed), date: e.date })}>
                       <Pencil size={13} />
                     </Button>
                   )}
                 </div>
                 {edit?.key === e.key && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
-                    <MoneyInput className="w-36" value={edit.amount} onChange={(v) => setEdit({ key: e.key, amount: v })} />
-                    <Button size="sm" variant="primary" disabled={!edit.amount} onClick={() => { setOverride(e.itemId, edit.amount); setEdit(null) }}>
+                    <MoneyInput className="w-32" value={edit.amount} onChange={(v) => setEdit({ ...edit, amount: v })} />
+                    <input
+                      type="date"
+                      aria-label="この月の日付"
+                      className="field w-36 !py-1.5 text-sm"
+                      value={edit.date}
+                      min={dateInMonth(m.month, 1)}
+                      max={endOfMonth(m.month)}
+                      onChange={(ev) => setEdit({ ...edit, date: ev.target.value && ev.target.value.startsWith(m.month) ? ev.target.value : edit.date })}
+                    />
+                    <Button size="sm" variant="primary" disabled={!edit.amount} onClick={() => { setOverride(e.itemId, edit.amount, edit.date); setEdit(null) }}>
                       この月だけ変更
                     </Button>
                     <Button size="sm" onClick={() => { setOverride(e.itemId, null); setEdit(null) }}>

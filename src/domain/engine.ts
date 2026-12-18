@@ -110,7 +110,7 @@ export function buildEntries(data: AppData): Entry[] {
     for (const m of monthRange(start, end)) {
       const amt = fixedAmount(f, m)
       if (amt === null || amt === 0) continue
-      const date = dateInMonth(m, f.day)
+      const date = dateInMonth(m, f.dayOverrides?.[m] ?? f.day)
       if (date > data.plan.endDate) continue
       out.push({
         key: `${f.id}@${m}`,
@@ -121,7 +121,7 @@ export function buildEntries(data: AppData): Entry[] {
         signed: sign(f.kind) * amt,
         card: isCard(f.kind, f.payment),
         done: false,
-        changed: f.overrides[m] !== undefined,
+        changed: f.overrides[m] !== undefined || f.dayOverrides?.[m] !== undefined,
         itemId: f.id,
         counted: counts(data, date),
       })

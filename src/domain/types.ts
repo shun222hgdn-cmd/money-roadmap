@@ -30,6 +30,8 @@ export interface FixedItem {
   endMonth?: YearMonth
   /** 月ごとの例外。数値=その月だけ金額変更、null=その月はなし */
   overrides: Record<YearMonth, number | null>
+  /** 月ごとの日付の例外（その月だけ別の日にする） */
+  dayOverrides?: Record<YearMonth, number>
   /** 支出の払い方（なし=現金・銀行） */
   payment?: Payment
 }

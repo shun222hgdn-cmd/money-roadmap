@@ -54,6 +54,7 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
           startMonth: start,
           endMonth: end || undefined,
           overrides: fi?.overrides ?? {},
+          ...(fi?.dayOverrides ? { dayOverrides: fi.dayOverrides } : {}),
         },
       }
     return {

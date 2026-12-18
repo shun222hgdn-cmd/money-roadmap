@@ -119,6 +119,17 @@ describe('カードの箱', () => {
   })
 })
 
+describe('固定のその月だけの日付', () => {
+  it('その月だけ日付が変わり、ほかの月は元の日のまま', () => {
+    const d = spec()
+    const f = d.fixed.find((x) => x.kind === 'income')!
+    f.dayOverrides = { '2027-03': 25 }
+    const es = forecast(d, TODAY).entries.filter((e) => e.itemId === f.id)
+    expect(es.find((e) => e.date.startsWith('2027-03'))).toMatchObject({ date: '2027-03-25', changed: true })
+    expect(es.find((e) => e.date.startsWith('2027-04'))!.date).toBe(`2027-04-${String(Math.min(f.day, 30)).padStart(2, '0')}`)
+  })
+})
+
 describe('カードの固定費', () => {
   it('12月から使うカード固定費は1月末の引き落としに入り、11月分（12月末）には入らない', () => {
     const d = spec()
