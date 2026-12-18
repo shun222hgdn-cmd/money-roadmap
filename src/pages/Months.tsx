@@ -12,11 +12,17 @@ export function Months() {
   const [open, setOpen] = useState<string | null>(monthOf(today))
   const [form, setForm] = useState<FormTarget | null>(null)
 
+  const max = Math.max(1, ...fc.months.map((m) => m.end))
   return (
-    <div className="space-y-3">
-      <PageHeader title="月ごとの計画" sub="月をタップすると中身を確認・変更できます。固定の収支もその月だけ金額を変えたり、なしにできます。" />
-      {fc.months.map((m) => (
-        <MonthCard key={m.month} m={m} open={open === m.month} onToggle={() => setOpen(open === m.month ? null : m.month)} onForm={setForm} current={m.month === monthOf(today)} />
+    <div className="space-y-2.5">
+      <PageHeader title="月ごと" sub="タップで中身をひらく" />
+      {fc.months.map((m, i) => (
+        <div key={m.month}>
+          {(i === 0 || m.month.endsWith('-01')) && (
+            <div className="num mt-4 mb-2 px-1 text-xs font-semibold tracking-[0.2em] text-slate-400 first:mt-0">{m.month.slice(0, 4)}</div>
+          )}
+          <MonthCard m={m} max={max} open={open === m.month} onToggle={() => setOpen(open === m.month ? null : m.month)} onForm={setForm} current={m.month === monthOf(today)} />
+        </div>
       ))}
       <Modal open={form !== null} onClose={() => setForm(null)} title={form?.item ? '編集' : '収支を追加'}>
         {form && <ItemForm target={form} onDone={() => setForm(null)} />}
@@ -25,7 +31,7 @@ export function Months() {
   )
 }
 
-function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; open: boolean; onToggle: () => void; onForm: (f: FormTarget) => void; current: boolean }) {
+function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummary; max: number; open: boolean; onToggle: () => void; onForm: (f: FormTarget) => void; current: boolean }) {
   const { data, update, today } = useApp()
   const [edit, setEdit] = useState<{ key: string; amount: number | null } | null>(null)
   const below = m.end < data.plan.target
@@ -45,27 +51,29 @@ function MonthCard({ m, open, onToggle, onForm, current }: { m: MonthSummary; op
   const skipped = data.fixed.filter((f) => f.overrides[m.month] === null)
 
   return (
-    <Card className={cx('!p-0', current && 'ring-2 ring-emerald-500/40')}>
-      <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 font-semibold">
-            {formatMonthJa(m.month)}
-            {current && <Pill className="!bg-emerald-100 !text-emerald-700 dark:!bg-emerald-400/15 dark:!text-emerald-300">今月</Pill>}
+    <Card className={cx('!p-0 overflow-hidden', current && 'ring-1 ring-emerald-500/40')}>
+      <button onClick={onToggle} className="w-full px-4 pt-3.5 pb-3 text-left" aria-expanded={open}>
+        <div className="flex items-center gap-3">
+          <div className="num flex w-14 shrink-0 items-baseline">
+            <span className="text-[28px] leading-none font-bold tracking-tight">{Number(m.month.slice(5))}</span>
+            <span className="ml-0.5 text-xs font-semibold text-slate-400">月</span>
           </div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
-            <span>固定 +{m.fixedIncome.toLocaleString()} / −{m.fixedExpense.toLocaleString()}</span>
-            <span>変動 +{m.variableIncome.toLocaleString()} / −{m.variableExpense.toLocaleString()}</span>
-            {(m.cardBill > 0 || m.cardUse > 0) && <span>カード 引落 −{m.cardBill.toLocaleString()}（利用 {m.cardUse.toLocaleString()}）</span>}
+          {current && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-600 dark:text-emerald-300">今月</span>}
+          <div className="ml-auto text-right">
+            <div className={cx('num text-lg leading-tight font-bold', m.end < 0 && 'text-rose-500')}>{yen(m.end)}</div>
+            <div className={cx('num text-[11px] font-semibold', m.net < 0 ? 'text-rose-500' : 'text-emerald-500')}>
+              {m.net >= 0 ? '+' : '−'}
+              {yen(Math.abs(m.net))}
+            </div>
           </div>
+          <ChevronDown size={16} className={cx('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
         </div>
-        <div className="text-right">
-          <div className={cx('num font-bold', m.end < 0 && 'text-rose-600')}>{yen(m.end)}</div>
-          <div className={cx('num text-xs', m.net < 0 ? 'text-rose-600' : 'text-emerald-600')}>
-            {m.net >= 0 ? '+' : ''}
-            {yen(m.net)}
-          </div>
+        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-white/5">
+          <div
+            className={cx('h-full rounded-full bg-gradient-to-r', below ? 'from-amber-400 to-amber-500' : 'from-emerald-400 to-emerald-500')}
+            style={{ width: `${Math.max(2, Math.min(100, (m.end / max) * 100))}%` }}
+          />
         </div>
-        <ChevronDown size={16} className={cx('text-slate-400 transition', open && 'rotate-180')} />
       </button>
 
       {open && (
