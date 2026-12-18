@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, Info, X, XCircle } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { addMonths, monthOf } from '../domain/dates'
 import { parseYen, yen } from '../domain/money'
@@ -296,5 +296,78 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
         <span className={cx('absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition', checked && 'translate-x-5')} />
       </button>
     </label>
+  )
+}
+
+/** 見出しつきのまとまり（設定や一覧で使う）。中の行は区切り線で並ぶ */
+export function Group({ title, aside, children, footer }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <section>
+      {(title || aside) && (
+        <div className="mb-1.5 flex items-baseline justify-between px-1.5">
+          <h2 className="text-[12px] font-semibold tracking-[0.06em] text-slate-500 dark:text-slate-400">{title}</h2>
+          {aside && <span className="num text-[12px] font-semibold text-slate-500 dark:text-slate-400">{aside}</span>}
+        </div>
+      )}
+      <div className="card divide-y divide-slate-100 overflow-hidden !p-0 dark:divide-white/[0.06]">{children}</div>
+      {footer && <p className="mt-1.5 px-1.5 text-[11px] leading-relaxed text-slate-400">{footer}</p>}
+    </section>
+  )
+}
+
+const TONE: Record<'navy' | 'emerald' | 'orange' | 'violet' | 'rose' | 'slate', string> = {
+  navy: 'bg-navy-100 text-navy-700 dark:bg-navy-400/15 dark:text-navy-200',
+  emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
+  orange: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300',
+  violet: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
+  rose: 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
+  slate: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+}
+export type Tone = keyof typeof TONE
+
+export function IconDot({ tone, children, size = 'md' }: { tone: Tone; children: ReactNode; size?: 'sm' | 'md' }) {
+  return <span className={cx('flex shrink-0 items-center justify-center rounded-2xl', size === 'md' ? 'h-10 w-10' : 'h-8 w-8 rounded-xl', TONE[tone])}>{children}</span>
+}
+
+/** 1行の項目（タップできる）。左にアイコン、右に値 */
+export function ListRow({
+  icon,
+  tone = 'slate',
+  label,
+  sub,
+  value,
+  valueClass,
+  onClick,
+  muted,
+  danger,
+}: {
+  icon?: ReactNode
+  tone?: Tone
+  label: ReactNode
+  sub?: ReactNode
+  value?: ReactNode
+  valueClass?: string
+  onClick?: () => void
+  muted?: boolean
+  danger?: boolean
+}) {
+  const inner = (
+    <>
+      {icon && <IconDot tone={danger ? 'rose' : tone} size="sm">{icon}</IconDot>}
+      <span className="min-w-0 flex-1">
+        <span className={cx('block truncate text-[15px] font-medium', danger && 'text-rose-600 dark:text-rose-400')}>{label}</span>
+        {sub && <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{sub}</span>}
+      </span>
+      {value !== undefined && <span className={cx('num shrink-0 text-right text-[15px] font-semibold', valueClass)}>{value}</span>}
+      {onClick && <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />}
+    </>
+  )
+  const cls = cx('flex w-full items-center gap-3 px-4 py-3 text-left', muted && 'opacity-50')
+  return onClick ? (
+    <button type="button" onClick={onClick} className={cx(cls, 'transition hover:bg-slate-50 active:bg-slate-100 dark:hover:bg-white/[0.03] dark:active:bg-white/[0.06]')}>
+      {inner}
+    </button>
+  ) : (
+    <div className={cls}>{inner}</div>
   )
 }

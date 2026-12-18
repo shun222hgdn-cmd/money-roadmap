@@ -1,11 +1,11 @@
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { monthOf } from '../domain/dates'
+import { addDays, monthOf } from '../domain/dates'
 import { forecast, uid, validateItem } from '../domain/engine'
 import { signedYen, yen } from '../domain/money'
 import type { FixedItem, Kind, Payment, VariableItem } from '../domain/types'
 import { useApp } from '../state/store'
-import { Button, Field, MoneyInput, Segmented, cx } from './ui'
+import { Button, Field, MoneyInput, Segmented, Toggle, cx } from './ui'
 
 export type FormTarget =
   | { type: 'fixed'; item?: FixedItem; kind?: Kind }
@@ -99,35 +99,45 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
     onDone()
   }
 
+  const chip = (active: boolean) =>
+    cx(
+      'rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 ring-inset transition active:scale-95',
+      active ? 'bg-navy-800 text-white ring-navy-800 dark:bg-navy-500 dark:ring-navy-500' : 'text-slate-600 ring-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:ring-white/10 dark:hover:bg-white/5',
+    )
+  const yesterday = addDays(today, -1)
+
   return (
-    <div className="space-y-4">
-      {!editing && (
-        <Segmented
-          value={type}
-          onChange={setType}
-          options={[
-            { value: 'variable', label: '変動（1回だけ）' },
-            { value: 'fixed', label: '固定（毎月）' },
-          ]}
-        />
-      )}
+    <div className="space-y-5">
+      {/* 1. 出る or 入る */}
       <Segmented
         value={kind}
         onChange={setKind}
-        size="sm"
         options={[
           { value: 'expense', label: '支出' },
           { value: 'income', label: '収入' },
         ]}
       />
 
+      {/* 2. いくら */}
       <Field label="金額" error={errors.amount}>
-        <MoneyInput value={amount} onChange={setAmount} autoFocus={!editing} className="[&_input]:py-3.5 [&_input]:text-2xl [&_input]:font-bold" />
+        <MoneyInput value={amount} onChange={setAmount} autoFocus={!editing} className="[&_input]:py-4 [&_input]:text-3xl [&_input]:font-bold" />
       </Field>
 
+      {/* 3. なにに */}
+      <Field label={type === 'variable' ? 'なにに（なくてもOK）' : '名前'} error={errors.name}>
+        <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={type === 'variable' ? (kind === 'expense' ? '例：ランチ' : '例：臨時収入') : '例：サブスク'} />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {SUGGEST[type][kind].map((s) => (
+            <button key={s} type="button" onClick={() => setName(name === s ? '' : s)} className={chip(name === s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      {/* 4. どう払う（支出だけ） */}
       {kind === 'expense' && (
-        <div>
-          <div className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">支払い方法</div>
+        <Field label="払い方" hint={payment === 'card' ? '使った月の分を、翌月末にまとめて銀行から引きます' : 'その日に銀行残高から引きます（現金・PayPayなども）'}>
           <Segmented
             value={payment}
             onChange={setPayment}
@@ -137,38 +147,25 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
               { value: 'card', label: 'クレジットカード' },
             ]}
           />
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {payment === 'card' ? '利用日には銀行から引かず、その月の分を翌月末にまとめて引きます' : 'その日に銀行残高から引きます（PayPayなども）'}
-          </div>
-        </div>
-      )}
-
-      {type === 'variable' && (
-        <Field label="日付">
-          <input type="date" className="field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </Field>
       )}
 
-      <Field label={type === 'variable' ? 'メモ（任意）' : '名前'} error={errors.name}>
-        <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {SUGGEST[type][kind].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setName(s)}
-              className={cx(
-                'rounded-full px-3 py-1 text-sm ring-1 ring-inset',
-                name === s ? 'bg-navy-800 text-white ring-navy-800 dark:bg-navy-500' : 'text-slate-600 ring-slate-200 dark:text-slate-300 dark:ring-white/10',
-              )}
-            >
-              {s}
-            </button>
-          ))}
+      {/* 5. いつ */}
+      {!editing && (
+        <div className="rounded-2xl bg-slate-50 px-4 py-2.5 dark:bg-white/[0.04]">
+          <Toggle checked={type === 'fixed'} onChange={(v) => setType(v ? 'fixed' : 'variable')} label={<span className="font-medium">毎月くり返す<span className="ml-1.5 text-xs font-normal text-slate-500">（固定）</span></span>} />
         </div>
-      </Field>
-
-      {type === 'fixed' && (
+      )}
+      {type === 'variable' ? (
+        <Field label="日付">
+          <div className="mb-2 flex gap-1.5">
+            <button type="button" className={chip(date === today)} onClick={() => setDate(today)}>今日</button>
+            <button type="button" className={chip(date === yesterday)} onClick={() => setDate(yesterday)}>昨日</button>
+          </div>
+          <input type="date" className="field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          {date > today && <div className="mt-1 text-xs text-slate-500">未来の日付は「予定」として入ります</div>}
+        </Field>
+      ) : (
         <div className="grid grid-cols-3 gap-3">
           <Field label="毎月の日" hint="31=月末">
             <input type="number" min={1} max={31} className="field" value={day} onChange={(e) => setDay(Number(e.target.value))} />
@@ -182,13 +179,14 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
         </div>
       )}
 
+      {/* 保存したらどうなるか */}
       {after && delta !== 0 && (
-        <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm dark:bg-white/5">
-          保存すると、最終日の残高は <b className="num">{yen(after.final)}</b>
-          <span className={cx('num ml-1 font-semibold', delta < 0 ? 'text-rose-600' : 'text-emerald-600')}>（{signedYen(delta)}）</span>
-          <div className={cx('mt-0.5 text-xs font-semibold', after.margin < 0 ? 'text-rose-600' : 'text-emerald-600')}>
-            {after.margin >= 0 ? `目標まで ${yen(after.margin)} の余裕` : `目標に ${yen(-after.margin)} 足りなくなります`}
-          </div>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm dark:bg-white/[0.04]">
+          <span className="text-slate-500 dark:text-slate-400">自由に使えるお金</span>
+          <span className="text-right">
+            <b className={cx('num', after.margin < 0 && 'text-rose-600')}>{after.margin < 0 ? '−' : ''}{yen(Math.abs(after.margin))}</b>
+            <span className={cx('num ml-1.5 text-xs font-semibold', delta < 0 ? 'text-rose-600' : 'text-emerald-600')}>{signedYen(delta)}</span>
+          </span>
         </div>
       )}
 

@@ -1,52 +1,43 @@
-import { Download, LogOut, RefreshCw, Upload } from 'lucide-react'
+import { CalendarCheck, Download, Flag, Landmark, LogOut, RotateCcw, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { ExportBackupModal, useBackupImport } from '../components/BackupIO'
 import { BalanceForm } from '../components/BalanceForm'
-import { Button, Card, Field, Modal, MoneyInput, Notice, PageHeader, Segmented } from '../components/ui'
-import { formatDateJa } from '../domain/dates'
+import { Button, Field, Group, ListRow, Modal, MoneyInput, PageHeader, Segmented } from '../components/ui'
+import { formatDateJa, formatDateShort } from '../domain/dates'
 import { yen } from '../domain/money'
 import type { AppData } from '../domain/types'
 import { useApp } from '../state/store'
 
+/** 設定 = 計画（目標・最終日）、残高、表示、データ、アカウント */
 export function Settings() {
   const { data, update, replace, today, auth, signOut } = useApp()
   const synced = auth === 'ready'
   const [pending, setPending] = useState<AppData | null>(null)
-  const [balanceOpen, setBalanceOpen] = useState(false)
-  const [exporting, setExporting] = useState(false)
+  const [open, setOpen] = useState<'balance' | 'target' | 'end' | 'export' | null>(null)
+  const [target, setTarget] = useState<number | null>(data.plan.target)
+  const [end, setEnd] = useState(data.plan.endDate)
   const backup = useBackupImport(setPending, (errors) => alert(`読み込めませんでした:\n${errors.join('\n')}`))
+  const close = () => setOpen(null)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader title="設定" />
 
-      <Card title="目標">
-        <div className="grid gap-3">
-          <Field label="最終日に銀行に残したい金額">
-            <MoneyInput value={data.plan.target} onChange={(v) => v !== null && update((d) => ({ ...d, plan: { ...d.plan, target: v } }))} />
-          </Field>
-          <Field label="計画の最終日">
-            <input type="date" className="field" value={data.plan.endDate} min={today} onChange={(e) => e.target.value && e.target.value > today && update((d) => ({ ...d, plan: { ...d.plan, endDate: e.target.value } }))} />
-          </Field>
-        </div>
-      </Card>
+      <Group title="計画">
+        <ListRow icon={<Flag size={15} />} tone="emerald" label="最終日に残したい金額" value={yen(data.plan.target)} onClick={() => { setTarget(data.plan.target); setOpen('target') }} />
+        <ListRow icon={<CalendarCheck size={15} />} tone="navy" label="計画の最終日" value={formatDateJa(data.plan.endDate)} onClick={() => { setEnd(data.plan.endDate); setOpen('end') }} />
+      </Group>
 
-      <Card title="残高">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {formatDateJa(data.balance.date)}：銀行 {yen(data.balance.bank)}
-          {data.balance.cardUnpaid > 0 && `・カード未払い ${yen(data.balance.cardUnpaid)}`}
-        </p>
-        <Button className="mt-3" onClick={() => setBalanceOpen(true)}>
-          <RefreshCw size={14} />
-          いまの残高に合わせる
-        </Button>
-      </Card>
+      <Group title="残高" footer="銀行アプリの残高をそのまま入れると、今日から先を計算し直します。">
+        <ListRow icon={<Landmark size={15} />} tone="navy" label="いまの残高に合わせる" sub={`前回：${formatDateShort(data.balance.date)}に ${yen(data.balance.bank)}`} onClick={() => setOpen('balance')} />
+      </Group>
 
-      <Card title="表示">
-        <div>
+      <Group title="表示">
+        <div className="px-4 py-3">
           <Segmented
             value={data.theme}
             onChange={(v) => update((d) => ({ ...d, theme: v }))}
+            size="sm"
             options={[
               { value: 'system', label: '端末に合わせる' },
               { value: 'light', label: 'ライト' },
@@ -54,43 +45,52 @@ export function Settings() {
             ]}
           />
         </div>
-      </Card>
+      </Group>
 
-      <Card title="データ">
-        {synced ? (
-          <Notice tone="info">ログインした端末どうしで自動的に同期します。サーバーには、この端末でパスワードを使って暗号化したデータだけを送ります。この端末のブラウザ内には暗号化せずに保存されます。</Notice>
-        ) : (
-          <Notice tone="warn">データはこの端末のブラウザにだけ保存され、外部には送信しません（暗号化はされていません）。機種変更などに備えて、ときどきバックアップしてください。</Notice>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => setExporting(true)}>
-            <Download size={14} />
-            バックアップ
-          </Button>
-          <Button onClick={backup.open}>
-            <Upload size={14} />
-            読み込む
-          </Button>
-          {backup.ui}
-          <Button variant="danger" onClick={() => confirm(synced ? 'すべての端末のデータを削除して最初からやり直しますか？（元に戻せません）' : 'すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}>
-            初期化
+      <Group
+        title="データ"
+        footer={
+          synced
+            ? 'ログインした端末どうしで自動で同期します。サーバーに送るのは、この端末で暗号化したデータだけです。この端末のブラウザ内には暗号化せずに保存されます。バックアップのファイルには残高などの個人情報が入るので、パスワードをかけて書き出します。'
+            : 'データはこの端末のブラウザにだけ保存されます（暗号化はされていません）。ときどきバックアップしてください。'
+        }
+      >
+        <ListRow icon={<Download size={15} />} tone="slate" label="バックアップを書き出す" sub="パスワードつきのファイル" onClick={() => setOpen('export')} />
+        <ListRow icon={<Upload size={15} />} tone="slate" label="バックアップから戻す" onClick={backup.open} />
+      </Group>
+      {backup.ui}
+
+      <Group>
+        {synced && <ListRow icon={<LogOut size={15} />} tone="slate" label="ログアウト" sub="この端末のデータだけ消えます（ほかの端末とサーバーには残る）" onClick={() => confirm('ログアウトしますか？') && void signOut()} />}
+        <ListRow
+          icon={<RotateCcw size={15} />}
+          danger
+          label="すべて消して最初から"
+          onClick={() => confirm(synced ? 'すべての端末のデータを削除して最初からやり直しますか？（元に戻せません）' : 'すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}
+        />
+      </Group>
+
+      <ExportBackupModal open={open === 'export'} onClose={close} data={data} today={today} />
+      <Modal open={open === 'balance'} onClose={close} title="残高を合わせる">
+        <BalanceForm onDone={close} />
+      </Modal>
+      <Modal open={open === 'target'} onClose={close} title="最終日に残したい金額">
+        <div className="space-y-4">
+          <MoneyInput value={target} onChange={setTarget} autoFocus className="[&_input]:py-4 [&_input]:text-3xl [&_input]:font-bold" />
+          <Button variant="primary" size="lg" className="w-full" disabled={target === null} onClick={() => { if (target !== null) update((d) => ({ ...d, plan: { ...d.plan, target } }), '目標を変えました'); close() }}>
+            保存
           </Button>
         </div>
-      </Card>
-
-      {synced && (
-        <Card title="ログイン">
-          <p className="text-sm text-slate-600 dark:text-slate-300">ログアウトすると、この端末からデータが消えます（ほかの端末とサーバーには残ります）。</p>
-          <Button className="mt-3" onClick={() => confirm('ログアウトしますか？') && void signOut()}>
-            <LogOut size={14} />
-            ログアウト
+      </Modal>
+      <Modal open={open === 'end'} onClose={close} title="計画の最終日">
+        <div className="space-y-4">
+          <Field label="この日までの計画を立てます">
+            <input type="date" className="field" value={end} min={today} onChange={(e) => e.target.value && setEnd(e.target.value)} />
+          </Field>
+          <Button variant="primary" size="lg" className="w-full" disabled={end <= today} onClick={() => { update((d) => ({ ...d, plan: { ...d.plan, endDate: end } }), '最終日を変えました'); close() }}>
+            保存
           </Button>
-        </Card>
-      )}
-
-      <ExportBackupModal open={exporting} onClose={() => setExporting(false)} data={data} today={today} />
-      <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
-        <BalanceForm onDone={() => setBalanceOpen(false)} />
+        </div>
       </Modal>
       <Modal
         open={pending !== null}
