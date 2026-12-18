@@ -163,7 +163,13 @@ export function ItemForm({ target, onDone }: { target: FormTarget; onDone: () =>
             <button type="button" className={chip(date === yesterday)} onClick={() => setDate(yesterday)}>昨日</button>
           </div>
           <input type="date" className="field" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          {date > today && <div className="mt-1 text-xs text-slate-500">未来の日付は「予定」として入ります</div>}
+          {date > data.plan.endDate ? (
+            <div className="mt-1 text-xs font-semibold text-amber-600">計画の最終日（{data.plan.endDate.replaceAll('-', '/')}）より後なので、計算には入りません</div>
+          ) : date < data.balance.date ? (
+            <div className="mt-1 text-xs text-slate-500">{payment === 'card' && kind === 'expense' ? 'カードの分は引き落としの日に計算に入ります' : '残高を合わせた日より前なので、もう残高に入っている分として扱います'}</div>
+          ) : (
+            date > today && <div className="mt-1 text-xs text-slate-500">未来の日付は「予定」として入ります</div>
+          )}
         </Field>
       ) : (
         <div className="grid grid-cols-3 gap-3">

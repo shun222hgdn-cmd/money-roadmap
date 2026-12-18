@@ -113,7 +113,7 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
       {open && (
         <div className="border-t border-slate-100 px-4 pt-2 pb-4 dark:border-white/5">
           <div className="mb-2 flex justify-between text-xs text-slate-500">
-            <span>月初 {yen(m.start)}</span>
+            <span>{m.month === monthOf(data.balance.date) ? `${formatDateShort(data.balance.date)}の残高` : '月初'} {yen(m.start)}</span>
             <span className={below ? 'text-amber-600' : ''}>月末 {yen(m.end)}{below && '（目標より少ない）'}</span>
           </div>
           <ul className="divide-y divide-slate-100 dark:divide-white/5">
@@ -266,9 +266,8 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
 
   return (
     <>
-    {/* 残高を合わせた月より前の利用分は固定を数えないので出さない */}
-    {usage >= monthOf(data.balance.date) && (
-      <li className="py-2 text-sm">
+    {(
+      <li className={cx('py-2 text-sm', fixedSum === 0 && !openFixed && 'opacity-50')}>
         <button onClick={() => setOpenFixed(!openFixed)} className="flex w-full items-center gap-2 text-left" aria-expanded={openFixed}>
           <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
           <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -303,7 +302,7 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
         )}
       </li>
     )}
-    <li className="py-2 text-sm">
+    <li className={cx('py-2 text-sm', boxSum === 0 && !open && 'opacity-50')}>
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left" aria-expanded={open}>
         <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5">

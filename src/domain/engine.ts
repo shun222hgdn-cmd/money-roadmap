@@ -106,8 +106,12 @@ export function buildEntries(data: AppData): Entry[] {
   const out: Entry[] = []
   const start = monthOf(data.balance.date)
   const end = monthOf(data.plan.endDate)
+  // カード払いの固定費は、残高を合わせた月の前月の利用分（その月末に引かれる）も作る。
+  // 例: 1/5 に残高を合わせても、12月に使ったサブスクは 1/31 の引き落としに入る（12月から使っている場合だけ）
+  const prev = addMonths(start, -1)
   for (const f of data.fixed) {
-    for (const m of monthRange(start, end)) {
+    const months = isCard(f.kind, f.payment) ? [prev, ...monthRange(start, end)] : monthRange(start, end)
+    for (const m of months) {
       const amt = fixedAmount(f, m)
       if (amt === null || amt === 0) continue
       const date = dateInMonth(m, f.dayOverrides?.[m] ?? f.day)

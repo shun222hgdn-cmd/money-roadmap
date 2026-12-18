@@ -130,6 +130,60 @@ describe('固定のその月だけの日付', () => {
   })
 })
 
+describe('残高を合わせ直したあと', () => {
+  it('1月に残高を合わせ直しても、12月に使ったカードの固定費は1/31の引き落としに入る', () => {
+    const d = spec()
+    d.fixed.push({ id: 'sub', name: 'サブスク', kind: 'expense', amount: 1500, day: 5, startMonth: '2026-12', overrides: {}, payment: 'card' })
+    d.balance = { ...d.balance, date: '2027-01-05', setAt: '2027-01-05T00:00:00.000Z' }
+    const fc = forecast(d, '2027-01-05')
+    expect(fc.bill('2026-12')).toMatchObject({ date: '2027-01-31', used: 1500 })
+    // 1/31 に実際に引かれる
+    expect(fc.balanceAt('2027-01-30') - fc.balanceAt('2027-01-31')).toBeGreaterThanOrEqual(1500)
+  })
+  it('銀行払いの固定費は、合わせた日より前の分を二重に引かない', () => {
+    const d = spec()
+    d.balance = { ...d.balance, date: '2027-01-20', setAt: '2027-01-20T00:00:00.000Z' }
+    const fc = forecast(d, '2027-01-20')
+    const jan = fc.entries.filter((e) => e.type === 'fixed' && !e.card && e.date.startsWith('2027-01') && e.date < '2027-01-20')
+    expect(jan.every((e) => !e.counted)).toBe(true)
+  })
+})
+
+describe('日付の端', () => {
+  const base = forecast(spec(), TODAY)
+  it('31日指定は短い月で月末になる（2月=28日）', () => {
+    const d = spec()
+    const f = d.fixed.find((x) => x.kind === 'income')!
+    f.day = 31
+    const feb = forecast(d, TODAY).entries.find((e) => e.itemId === f.id && e.date.startsWith('2027-02'))!
+    expect(feb.date).toBe('2027-02-28')
+  })
+  it('その月だけの日付 31 も短い月で月末', () => {
+    const d = spec()
+    const f = d.fixed.find((x) => x.kind === 'income')!
+    f.dayOverrides = { '2027-02': 31 }
+    const feb = forecast(d, TODAY).entries.find((e) => e.itemId === f.id && e.date.startsWith('2027-02'))!
+    expect(feb.date).toBe('2027-02-28')
+  })
+  it('この月はなし（null）なら日付の変更があっても出ない', () => {
+    const d = spec()
+    const f = d.fixed.find((x) => x.kind === 'income')!
+    f.overrides = { '2027-03': null }
+    f.dayOverrides = { '2027-03': 25 }
+    expect(forecast(d, TODAY).entries.some((e) => e.itemId === f.id && e.date.startsWith('2027-03'))).toBe(false)
+  })
+  it('計画の最終日より後の変動は計算に入らない', () => {
+    const d = add(spec(), { kind: 'expense', amount: 99999, date: '2028-03-01' })
+    expect(forecast(d, TODAY).final).toBe(base.final)
+  })
+  it('最終月のカード利用は最終日時点の未払いになり、残高からは引かれない', () => {
+    const d = add(spec(), { kind: 'expense', amount: 7000, date: '2028-02-10', payment: 'card' })
+    const fc = forecast(d, TODAY)
+    expect(fc.final).toBe(base.final)
+    expect(fc.unpaidAtEnd).toBe(base.unpaidAtEnd + 7000)
+  })
+})
+
 describe('カードの固定費', () => {
   it('12月から使うカード固定費は1月末の引き落としに入り、11月分（12月末）には入らない', () => {
     const d = spec()
