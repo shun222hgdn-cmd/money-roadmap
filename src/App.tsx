@@ -56,7 +56,25 @@ export default function App() {
         <div className="mx-auto flex max-w-md items-center gap-2.5 px-5 py-3.5">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8 rounded-xl shadow-sm" />
           <span className="text-[17px] font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
-          {auth === 'ready' && <span className="ml-auto"><SyncBadge state={sync} onRetry={syncNow} /></span>}
+          <div className="ml-auto flex items-center gap-1">
+            {auth === 'ready' && <SyncBadge state={sync} onRetry={syncNow} />}
+            {/* 下のタブは最小限。収支の一覧と設定はここから */}
+            {NAV.filter((n) => n.route === 'records' || n.route === 'settings').map((n) => (
+              <a
+                key={n.route}
+                href={`#/${n.route}`}
+                aria-label={n.label}
+                title={n.label}
+                aria-current={route === n.route ? 'page' : undefined}
+                className={cx(
+                  'flex h-9 w-9 items-center justify-center rounded-xl transition',
+                  route === n.route ? 'bg-navy-100 text-navy-800 dark:bg-white/10 dark:text-white' : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 dark:hover:bg-white/5 dark:hover:text-slate-200',
+                )}
+              >
+                {n.icon}
+              </a>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -67,14 +85,14 @@ export default function App() {
 
       {/* 下部タブと追加ボタン（PCも同じ） */}
       <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-3">
-        <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center rounded-[26px] border border-slate-200/70 bg-white/80 px-1.5 py-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#111b2e]/80 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-12px_rgba(0,0,0,0.8)]">
-          {NAV.slice(0, 2).map((n) => <Tab key={n.route} n={n} active={route === n.route} />)}
+        <div className="pointer-events-auto mx-auto grid max-w-[280px] grid-cols-3 items-center rounded-[26px] border border-slate-200/70 bg-white/80 px-1.5 py-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#111b2e]/80 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_-12px_rgba(0,0,0,0.8)]">
+          <Tab n={NAV.find((n) => n.route === 'home')!} active={route === 'home'} />
           <div className="flex justify-center">
             <button onClick={() => setAdding(true)} aria-label="収支を追加" className="flex h-[52px] w-[52px] items-center justify-center rounded-[20px] bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] transition active:scale-95">
               <Plus size={26} strokeWidth={2.5} />
             </button>
           </div>
-          {NAV.slice(2).map((n) => <Tab key={n.route} n={n} active={route === n.route} />)}
+          <Tab n={NAV.find((n) => n.route === 'months')!} active={route === 'months'} />
         </div>
       </nav>
 
