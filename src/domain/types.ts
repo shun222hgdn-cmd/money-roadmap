@@ -81,5 +81,7 @@ export interface AppData {
    */
   cardExtra: Record<YearMonth, number>
   theme: 'system' | 'light' | 'dark'
+  /** 自由メモ（ホーム右上）。同期・バックアップに含まれる */
+  memo?: string
   updatedAt: string
 }

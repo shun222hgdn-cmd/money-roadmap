@@ -1,6 +1,7 @@
 import { CalendarRange, Cloud, CloudOff, House, List, LoaderCircle, Plus, Settings as Cog } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ItemForm } from './components/ItemForm'
+import { MemoButton } from './components/MemoButton'
 import { Modal, cx } from './components/ui'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -56,7 +57,10 @@ export default function App() {
         <div className="mx-auto flex max-w-md items-center gap-2.5 px-5 py-3.5">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8 rounded-xl shadow-sm" />
           <span className="text-[17px] font-bold tracking-tight text-navy-900 dark:text-white">Money Roadmap</span>
-          {auth === 'ready' && <span className="ml-auto"><SyncBadge state={sync} onRetry={syncNow} /></span>}
+          <div className="ml-auto flex items-center gap-1.5">
+            {auth === 'ready' && <SyncBadge state={sync} onRetry={syncNow} />}
+            {route === 'home' && <MemoButton />}
+          </div>
         </div>
       </header>
 
