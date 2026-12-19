@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Landmark, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
@@ -29,11 +29,7 @@ export function Home() {
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-navy-300/30 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
         <div className="relative">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-navy-100/90">
-              <Landmark size={14} />
-              いまの銀行残高
-            </span>
+          <div className="flex items-center justify-end gap-2">
             <button onClick={() => setBalanceOpen(true)} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/15 backdrop-blur transition hover:bg-white/15 active:scale-95">
               <RefreshCw size={12} />
               残高を合わせる
@@ -53,9 +49,6 @@ export function Home() {
             ) : (
               <span className="text-[44px] leading-[52px] tracking-[0.15em] text-white/80">••••••</span>
             )}
-            <span className="ml-auto rounded-full bg-white/10 p-2 text-white/70 ring-1 ring-inset ring-white/15">
-              {shown ? <EyeOff size={16} /> : <Eye size={16} />}
-            </span>
           </button>
           <div className="mt-2.5 text-[12px] text-navy-100/80">{formatDateJa(data.balance.date > today ? data.balance.date : today)}の時点</div>
         </div>
