@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { formatMonthJa, formatMonthShort, monthOf } from '../domain/dates'
 import type { Forecast } from '../domain/engine'
 import { yen, yenShort } from '../domain/money'
@@ -19,8 +19,12 @@ function useDark() {
 
 type Row = { label: string; month: string; end: number }
 
-/** 月末残高の推移。なぞると、その月の残高が小さく出る */
-export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: number }) {
+/** グラフの余白（上はふきだしの分あける）と、左の目盛りの幅 */
+const M = { top: 34, right: 10, bottom: 0, left: 0 }
+const Y_W = 40
+
+/** 月末残高の推移。押してなぞると、その月の残高が上に出る（指を離すまで、枠の外に出ても追いかける） */
+export function BalanceChart({ fc, height = 220 }: { fc: Forecast; height?: number }) {
   const dark = useDark()
   const uid = useId().replace(/:/g, '')
   const c = dark
@@ -38,21 +42,68 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
   // 0円のところで色を切り替える（プラスは青、マイナスは赤）
   const zero = max === min ? 1 : max / (max - min)
 
+  // 指（マウス）の位置から月を決める。押している間は枠の外に出ても追いかける
+  const box = useRef<HTMLDivElement>(null)
+  const pressed = useRef(false)
+  const pick = (clientX: number) => {
+    const el = box.current
+    if (!el || rows.length === 0) return
+    const r = el.getBoundingClientRect()
+    const left = r.left + M.left + Y_W
+    const width = r.width - M.left - Y_W - M.right
+    const t = rows.length === 1 ? 0 : (clientX - left) / width
+    setActive(Math.max(0, Math.min(rows.length - 1, Math.round(t * (rows.length - 1)))))
+  }
+
   if (!cur) return null
+  const shown = active !== null ? rows[active] : null
+  // ふきだしの横位置（％）。端では枠からはみ出さないよう寄せる
+  const xPct = shown && box.current ? ((M.left + Y_W + ((active ?? 0) / Math.max(1, rows.length - 1)) * (box.current.clientWidth - M.left - Y_W - M.right)) / box.current.clientWidth) * 100 : 0
 
   return (
     <div>
-      <div className="-mx-1 touch-pan-y select-none" style={{ height }} role="img" aria-label="月末残高の推移">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={rows}
-            margin={{ top: 14, right: 10, bottom: 0, left: 0 }}
-            onMouseMove={(s) => {
-              const i = Number(s?.activeTooltipIndex)
-              setActive(Number.isFinite(i) && s?.isTooltipActive ? i : null)
-            }}
-            onMouseLeave={() => setActive(null)}
+      <div
+        ref={box}
+        className="relative -mx-1 touch-none select-none"
+        style={{ height }}
+        role="img"
+        aria-label="月末残高の推移"
+        onPointerDown={(e) => {
+          pressed.current = true
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId)
+          } catch {
+            /* 取れなくても続ける */
+          }
+          pick(e.clientX)
+        }}
+        onPointerMove={(e) => {
+          if (pressed.current || e.pointerType === 'mouse') pick(e.clientX)
+        }}
+        onPointerUp={(e) => {
+          pressed.current = false
+          if (e.pointerType !== 'mouse') setActive(null)
+        }}
+        onPointerCancel={() => {
+          pressed.current = false
+          setActive(null)
+        }}
+        onPointerLeave={(e) => {
+          if (!pressed.current && e.pointerType === 'mouse') setActive(null)
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {shown && (
+          <div
+            className="pointer-events-none absolute top-0 z-10 rounded-xl bg-white/95 px-2.5 py-1 text-center text-[11px] whitespace-nowrap shadow-lg ring-1 ring-slate-200 backdrop-blur dark:bg-[#0f1828]/95 dark:ring-white/10"
+            style={{ left: `clamp(66px, ${xPct}%, calc(100% - 66px))`, transform: 'translateX(-50%)' }}
           >
+            <span className="text-slate-500 dark:text-slate-400">{formatMonthJa(shown.month)}末 </span>
+            <b className={cx('num text-[13px]', shown.end < 0 && 'text-rose-600 dark:text-rose-400')}>{yen(shown.end)}</b>
+          </div>
+        )}
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={rows} margin={M}>
             <defs>
               {/* 線：0円より上は青、下は赤 */}
               <linearGradient id={`s${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -75,21 +126,8 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
             </defs>
             <CartesianGrid vertical={false} stroke={c.grid} strokeDasharray="2 4" />
             <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={20} dy={6} />
-            <YAxis tickFormatter={(v) => yenShort(v)} tick={{ fill: c.axis, fontSize: 10 }} tickLine={false} axisLine={false} width={40} tickCount={4} />
+            <YAxis tickFormatter={(v) => yenShort(v)} tick={{ fill: c.axis, fontSize: 10 }} tickLine={false} axisLine={false} width={Y_W} tickCount={4} />
             {min < 0 && <ReferenceLine y={0} stroke={c.bad} strokeOpacity={0.5} />}
-            <Tooltip
-              cursor={{ stroke: c.axis, strokeOpacity: 0.5, strokeWidth: 1 }}
-              content={({ active: on, payload }) => {
-                if (!on || !payload?.length) return null
-                const r = payload[0].payload as Row
-                return (
-                  <div className="rounded-xl bg-white/95 px-2.5 py-1.5 text-[11px] shadow-lg ring-1 ring-slate-200 backdrop-blur dark:bg-[#0f1828]/95 dark:ring-white/10">
-                    <div className="text-slate-500 dark:text-slate-400">{formatMonthJa(r.month)}末</div>
-                    <div className={cx('num text-[13px] font-bold', r.end < 0 && 'text-rose-600 dark:text-rose-400')}>{yen(r.end)}</div>
-                  </div>
-                )
-              }}
-            />
             <Area
               type="monotone"
               dataKey="end"
@@ -99,10 +137,11 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
               fill={`url(#f${uid})`}
               style={{ filter: dark ? `url(#g${uid})` : undefined }}
               dot={false}
-              activeDot={{ r: 5.5, fill: cur.end < 0 ? c.bad : c.line, stroke: c.surface, strokeWidth: 2.5 }}
-              isAnimationActive
-              animationDuration={700}
+              activeDot={false}
+              isAnimationActive={false}
             />
+            {shown && <ReferenceLine x={shown.label} stroke={c.axis} strokeOpacity={0.6} />}
+            {shown && <ReferenceDot x={shown.label} y={shown.end} r={5.5} fill={shown.end < 0 ? c.bad : c.line} stroke={c.surface} strokeWidth={2.5} ifOverflow="visible" />}
             {/* 今月の位置 */}
             {active === null && <ReferenceDot x={rows[nowIdx].label} y={rows[nowIdx].end} r={5} fill={rows[nowIdx].end < 0 ? c.bad : c.line} stroke={c.surface} strokeWidth={2.5} ifOverflow="visible" />}
           </AreaChart>
