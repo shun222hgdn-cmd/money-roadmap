@@ -1,9 +1,8 @@
-import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatMonthJa, formatMonthShort, monthOf } from '../domain/dates'
 import type { Forecast } from '../domain/engine'
-import { yenShort } from '../domain/money'
+import { yen, yenShort } from '../domain/money'
 import { cx } from './ui'
 
 function useDark() {
@@ -20,10 +19,7 @@ function useDark() {
 
 type Row = { label: string; month: string; end: number }
 
-/**
- * 月末残高の推移。
- * 上の大きな数字は、指でなぞった（マウスを乗せた）月の月末残高。離すと今月に戻る。
- */
+/** 月末残高の推移。なぞると、その月の残高が小さく出る */
 export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: number }) {
   const dark = useDark()
   const uid = useId().replace(/:/g, '')
@@ -36,13 +32,9 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
   const [active, setActive] = useState<number | null>(null)
   const idx = active ?? nowIdx
   const cur = rows[idx]
-  const prev = idx > 0 ? rows[idx - 1] : null
-  const diff = cur && prev ? cur.end - prev.end : null
 
   const max = Math.max(0, ...rows.map((r) => r.end))
   const min = Math.min(0, ...rows.map((r) => r.end))
-  const peak = rows.reduce((a, r) => (r.end > a.end ? r : a), rows[0])
-  const low = rows.reduce((a, r) => (r.end < a.end ? r : a), rows[0])
   // 0円のところで色を切り替える（プラスは青、マイナスは赤）
   const zero = max === min ? 1 : max / (max - min)
 
@@ -50,42 +42,7 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">月末の銀行残高</div>
-          <div className={cx('num mt-1 flex items-baseline gap-1 font-bold tracking-tight', cur.end < 0 && 'text-rose-600 dark:text-rose-400')}>
-            <span className="text-[28px] leading-none">{cur.end < 0 ? '−' : ''}{Math.abs(Math.round(cur.end)).toLocaleString('ja-JP')}</span>
-            <span className="text-sm font-semibold text-slate-400">円</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2 text-[12px] text-slate-500 dark:text-slate-400">
-            <span>
-              {formatMonthJa(cur.month)}末{idx === nowIdx && active === null ? '（今月）' : ''}
-            </span>
-            {diff !== null && diff !== 0 && (
-              <span
-                className={cx(
-                  'num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold',
-                  diff > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300',
-                )}
-              >
-                {diff > 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                {diff > 0 ? '+' : '−'}
-                {Math.abs(Math.round(diff)).toLocaleString('ja-JP')}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="shrink-0 text-right text-[11px] leading-relaxed text-slate-400">
-          <div>
-            いちばん多い <b className="num font-semibold text-slate-600 dark:text-slate-300">{yenShort(peak.end)}</b>
-          </div>
-          <div>
-            いちばん少ない <b className={cx('num font-semibold', low.end < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300')}>{yenShort(low.end)}</b>
-          </div>
-        </div>
-      </div>
-
-      <div className="-mx-1 mt-3 touch-pan-y select-none" style={{ height }} role="img" aria-label="月末残高の推移">
+      <div className="-mx-1 touch-pan-y select-none" style={{ height }} role="img" aria-label="月末残高の推移">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={rows}
@@ -120,7 +77,19 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
             <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={20} dy={6} />
             <YAxis tickFormatter={(v) => yenShort(v)} tick={{ fill: c.axis, fontSize: 10 }} tickLine={false} axisLine={false} width={40} tickCount={4} />
             {min < 0 && <ReferenceLine y={0} stroke={c.bad} strokeOpacity={0.5} />}
-            <Tooltip content={() => null} cursor={{ stroke: c.axis, strokeOpacity: 0.5, strokeWidth: 1 }} />
+            <Tooltip
+              cursor={{ stroke: c.axis, strokeOpacity: 0.5, strokeWidth: 1 }}
+              content={({ active: on, payload }) => {
+                if (!on || !payload?.length) return null
+                const r = payload[0].payload as Row
+                return (
+                  <div className="rounded-xl bg-white/95 px-2.5 py-1.5 text-[11px] shadow-lg ring-1 ring-slate-200 backdrop-blur dark:bg-[#0f1828]/95 dark:ring-white/10">
+                    <div className="text-slate-500 dark:text-slate-400">{formatMonthJa(r.month)}末</div>
+                    <div className={cx('num text-[13px] font-bold', r.end < 0 && 'text-rose-600 dark:text-rose-400')}>{yen(r.end)}</div>
+                  </div>
+                )
+              }}
+            />
             <Area
               type="monotone"
               dataKey="end"
@@ -139,7 +108,6 @@ export function BalanceChart({ fc, height = 200 }: { fc: Forecast; height?: numb
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-1 text-center text-[11px] text-slate-400">グラフをなぞると、その月の残高が見られます</p>
     </div>
   )
 }

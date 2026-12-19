@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
-import { Card, Modal, Notice, StatusBadge, cx } from '../components/ui'
+import { Card, Modal, Notice, cx } from '../components/ui'
 import { formatDateJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
@@ -19,7 +19,6 @@ export function Home() {
     setShown(revealed)
   }
   const ok = fc.margin >= 0
-  const end = formatDateJa(data.plan.endDate)
   const now = fc.balanceAt(today)
 
   return (
@@ -60,26 +59,22 @@ export function Home() {
         </Notice>
       )}
 
-      {/* 自由に使えるお金 */}
+      {/* 自由に使えるお金：数字と、月いくらまでの1行だけ */}
       <Card>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">自由に使えるお金</span>
-          <StatusBadge level={ok ? 'good' : 'bad'}>{ok ? '目標達成ペース' : '目標に足りません'}</StatusBadge>
-        </div>
-        <div className={cx('num mt-1.5 flex items-baseline gap-1 font-bold tracking-tight text-navy-900 dark:text-white', !ok && '!text-rose-600 dark:!text-rose-400')}>
+        <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">自由に使えるお金</div>
+        <div className={cx('num mt-1.5 flex items-baseline gap-1 font-bold tracking-tight', !ok && 'text-rose-600 dark:text-rose-400')}>
           <span className="text-[34px] leading-none">{ok ? '' : '−'}{Math.abs(fc.margin).toLocaleString('ja-JP')}</span>
           <span className="text-base font-semibold text-slate-400">円</span>
         </div>
-        <div className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
+        <div className="mt-1.5 text-[13px] text-slate-500 dark:text-slate-400">
           {ok ? (
             <>
-              月 <b className="num text-slate-800 dark:text-slate-100">{yen(Math.max(0, fc.perMonth))}</b> くらいまで・あと{fc.monthsLeft}か月
+              月 <b className="num font-semibold text-slate-700 dark:text-slate-200">{yen(Math.max(0, fc.perMonth))}</b> まで
             </>
           ) : (
-            <>月 {yen(Math.ceil(-fc.margin / Math.max(1, fc.monthsLeft)))} ずつ減らす必要があります</>
+            <span className="text-rose-600 dark:text-rose-400">目標に足りません</span>
           )}
         </div>
-        <div className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-white/[0.06]">目標：{end}に{yen(data.plan.target)}を残す</div>
       </Card>
 
       <Card>
