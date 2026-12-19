@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
@@ -59,20 +59,32 @@ export function Home() {
         </Notice>
       )}
 
-      {/* 自由に使えるお金：数字と、月いくらまでの1行だけ */}
-      <Card>
-        <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">自由に使えるお金</div>
-        <div className={cx('num mt-1.5 flex items-baseline gap-1 font-bold tracking-tight', !ok && 'text-rose-600 dark:text-rose-400')}>
-          <span className="text-[34px] leading-none">{ok ? '' : '−'}{Math.abs(fc.margin).toLocaleString('ja-JP')}</span>
-          <span className="text-base font-semibold text-slate-400">円</span>
+      {/* 自由に使えるお金：大きな数字を主役に、下の段で「1か月あたり」を左右に振り分ける */}
+      <Card className="!p-0 overflow-hidden">
+        <div className="px-5 pt-5 pb-4">
+          <div className="flex items-center gap-2">
+            <span className={cx('flex h-7 w-7 items-center justify-center rounded-xl', ok ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300')}>
+              <Wallet size={15} />
+            </span>
+            <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">自由に使えるお金</span>
+          </div>
+          <div className={cx('num mt-3 flex items-baseline font-bold tracking-[-0.03em] text-navy-900 dark:text-white', !ok && '!text-rose-600 dark:!text-rose-400')}>
+            {!ok && <span className="mr-0.5 text-[30px] leading-none">−</span>}
+            <span className="text-[40px] leading-none">{Math.abs(fc.margin).toLocaleString('ja-JP')}</span>
+            <span className="ml-1 text-[17px] font-semibold tracking-normal text-slate-400">円</span>
+          </div>
         </div>
-        <div className="mt-1.5 text-[13px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-white/[0.06] dark:bg-white/[0.02]">
           {ok ? (
             <>
-              月 <b className="num font-semibold text-slate-700 dark:text-slate-200">{yen(Math.max(0, fc.perMonth))}</b> まで
+              <span className="text-[12px] text-slate-500 dark:text-slate-400">1か月あたり</span>
+              <span className="num flex items-baseline gap-0.5 font-semibold text-slate-800 dark:text-slate-100">
+                <span className="text-[17px] tracking-tight">{Math.max(0, fc.perMonth).toLocaleString('ja-JP')}</span>
+                <span className="text-[11px] font-medium text-slate-400">円 / 月</span>
+              </span>
             </>
           ) : (
-            <span className="text-rose-600 dark:text-rose-400">目標に足りません</span>
+            <span className="text-[12px] font-semibold text-rose-600 dark:text-rose-400">目標に足りません</span>
           )}
         </div>
       </Card>
