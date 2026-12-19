@@ -27,7 +27,7 @@ function useDetach() {
 
 export function Months() {
   const { fc, today } = useApp()
-  const [open, setOpen] = useState<string | null>(monthOf(today))
+  const [open, setOpen] = useState<string | null>(null)
   const [form, setForm] = useState<FormTarget | null>(null)
 
   const max = Math.max(1, ...fc.months.map((m) => m.end))
