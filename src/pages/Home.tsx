@@ -89,8 +89,8 @@ export function Home() {
         <div className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-white/[0.06]">目標：{end}に{yen(data.plan.target)}を残す</div>
       </Card>
 
-      <Card title="月末の銀行残高">
-        <BalanceChart fc={fc} target={data.plan.target} />
+      <Card>
+        <BalanceChart fc={fc} />
       </Card>
 
       <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
