@@ -66,7 +66,7 @@ export function Setup() {
       ) : (
         <div className="card space-y-4 p-5">
           <Field label="いまの銀行残高"><MoneyInput value={bank} onChange={setBank} autoFocus /></Field>
-          <Field label="今月末に引き落とされるカード代（任意）" hint="先月のカード利用分"><MoneyInput value={card} onChange={setCard} /></Field>
+          <Field label="今月末に引き落とされるカード代（任意）" hint="先月に使った分"><MoneyInput value={card} onChange={setCard} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="最終日"><input type="date" className="field" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Field>
             <Field label="最終日に残したい金額"><MoneyInput value={target} onChange={setTarget} /></Field>

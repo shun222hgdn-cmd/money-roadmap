@@ -272,8 +272,10 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
           <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
           <span className="flex min-w-0 flex-1 items-center gap-1.5">
             <CreditCard size={14} className="shrink-0 text-violet-500" />
-            <span className="truncate">カードの固定の引き落とし</span>
-            <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分</span>
+            <span className="min-w-0">
+              <span className="block truncate">カードの固定の引き落とし</span>
+              <span className="block text-[11px] text-slate-400">{Number(usage.slice(5))}月に使った分</span>
+            </span>
           </span>
           <span className="num font-semibold">−{yen(fixedSum)}</span>
           <ChevronDown size={15} className={cx('text-slate-400 transition', openFixed && 'rotate-180')} />
@@ -307,8 +309,10 @@ function CardBox({ e, onForm }: { e: Entry; onForm: (f: FormTarget) => void }) {
         <span className="num w-10 shrink-0 text-xs text-slate-500">{formatDateShort(e.date)}</span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <CreditCard size={14} className="shrink-0 text-violet-500" />
-          <span className="truncate">カードの固定以外の引き落とし</span>
-          <span className="shrink-0 text-[11px] text-slate-400">{Number(usage.slice(5))}月分</span>
+          <span className="min-w-0">
+            <span className="block truncate">カードの固定以外の引き落とし</span>
+            <span className="block text-[11px] text-slate-400">{Number(usage.slice(5))}月に使った分</span>
+          </span>
         </span>
         <span className="num font-semibold">−{yen(boxSum)}</span>
         <ChevronDown size={15} className={cx('text-slate-400 transition', open && 'rotate-180')} />

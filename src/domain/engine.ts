@@ -153,7 +153,7 @@ export function buildEntries(data: AppData): Entry[] {
     out.push({
       key: `bill@${b.month}`,
       date: b.date,
-      name: `カード引き落とし（${Number(b.month.slice(5))}月利用分）`,
+      name: `カード引き落とし（${Number(b.month.slice(5))}月に使った分）`,
       kind: 'expense',
       type: 'bill',
       signed: -b.amount,
