@@ -1,7 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight, CreditCard, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, CreditCard } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ItemForm, type FormTarget } from '../components/ItemForm'
-import { Button, Empty, Group, ListRow, Modal, PageHeader, Segmented, type Tone } from '../components/ui'
+import { Empty, Group, ListRow, Modal, PageHeader, Segmented, type Tone } from '../components/ui'
 import { addMonths, formatMonthJa, monthOf } from '../domain/dates'
 import { yen } from '../domain/money'
 import type { FixedItem, Kind, Payment, VariableItem } from '../domain/types'
@@ -22,12 +22,6 @@ export function Records() {
       <PageHeader
         title="収支"
         sub={tab === 'variable' ? '1回だけの出入り。タップで編集' : '毎月くり返す出入り。タップで編集'}
-        action={
-          <Button variant="primary" size="sm" onClick={() => setForm({ type: tab })}>
-            <Plus size={15} />
-            追加
-          </Button>
-        }
       />
       <Segmented
         value={tab}
@@ -66,7 +60,7 @@ const leaves = (kind: Kind, payment: Payment | undefined, date?: string) =>
   kind === 'income' ? '入金' : payment === 'card' ? `カード→${date ? `${Number(addMonths(monthOf(date), 1).slice(5))}月末` : '翌月末'}` : '銀行'
 
 function VariableLedger({ items, today, onEdit }: { items: VariableItem[]; today: string; onEdit: (i: VariableItem) => void }) {
-  if (items.length === 0) return <Empty>まだありません。右上の「追加」か、下の＋から入れます。</Empty>
+  if (items.length === 0) return <Empty>まだありません。下の＋から入れます。</Empty>
   const planned = items.filter((v) => v.date > today).sort((a, b) => (a.date < b.date ? -1 : 1))
   const past = items
     .filter((v) => v.date <= today)
@@ -105,7 +99,7 @@ function VariableLedger({ items, today, onEdit }: { items: VariableItem[]; today
 }
 
 function FixedLedger({ items, today, onEdit }: { items: FixedItem[]; today: string; onEdit: (i: FixedItem) => void }) {
-  if (items.length === 0) return <Empty>まだありません。バイト代やサブスクなど、毎月くり返すものを入れます。</Empty>
+  if (items.length === 0) return <Empty>まだありません。バイト代やサブスクなど、毎月くり返すものを下の＋から入れます。</Empty>
   const now = monthOf(today)
   const active = items.filter((f) => !f.endMonth || f.endMonth >= now)
   const ended = items.filter((f) => f.endMonth && f.endMonth < now)
