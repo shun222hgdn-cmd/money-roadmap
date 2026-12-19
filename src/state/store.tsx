@@ -285,15 +285,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const fc = useMemo(() => (data ? forecast(data, today) : null), [data, today])
 
-  useEffect(() => {
-    const theme = data?.theme ?? 'system'
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && mq.matches))
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [data?.theme])
-
   const syncNow = useCallback(() => void runSync(), [runSync])
 
   return (

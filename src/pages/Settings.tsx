@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { ExportBackupModal, useBackupImport } from '../components/BackupIO'
 import { BalanceForm } from '../components/BalanceForm'
 import { ResetFlow } from '../components/ResetFlow'
-import { Button, Field, Group, ListRow, Modal, MoneyInput, PageHeader, Segmented } from '../components/ui'
+import { Button, Field, Group, ListRow, Modal, MoneyInput, PageHeader } from '../components/ui'
 import { formatDateJa, formatDateShort } from '../domain/dates'
 import { yen } from '../domain/money'
 import type { AppData } from '../domain/types'
@@ -35,20 +35,6 @@ export function Settings() {
         <ListRow icon={<Landmark size={15} />} tone="navy" label="いまの残高に合わせる" sub={`前回：${formatDateShort(data.balance.date)}に ${yen(data.balance.bank)}`} onClick={() => setOpen('balance')} />
       </Group>
 
-      <Group title="表示">
-        <div className="px-4 py-3">
-          <Segmented
-            value={data.theme}
-            onChange={(v) => update((d) => ({ ...d, theme: v }))}
-            size="sm"
-            options={[
-              { value: 'system', label: '端末に合わせる' },
-              { value: 'light', label: 'ライト' },
-              { value: 'dark', label: 'ダーク' },
-            ]}
-          />
-        </div>
-      </Group>
 
       <Group
         title="データ"
