@@ -1,4 +1,4 @@
-import { Landmark, RefreshCw } from 'lucide-react'
+import { Eye, EyeOff, Landmark, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
 import { BalanceForm } from '../components/BalanceForm'
@@ -7,9 +7,17 @@ import { formatDateJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
 
+// アプリを開いた直後は残高を隠す（開いている間は、表示したらそのまま）
+let revealed = false
+
 export function Home() {
   const { data, fc, today } = useApp()
   const [balanceOpen, setBalanceOpen] = useState(false)
+  const [shown, setShown] = useState(revealed)
+  const toggle = () => {
+    revealed = !shown
+    setShown(revealed)
+  }
   const ok = fc.margin >= 0
   const end = formatDateJa(data.plan.endDate)
   const now = fc.balanceAt(today)
@@ -31,10 +39,24 @@ export function Home() {
               残高を合わせる
             </button>
           </div>
-          <div className={cx('num mt-3 flex items-baseline gap-1 font-bold tracking-tight', now < 0 && 'text-rose-200')}>
-            <span className="text-[52px] leading-none">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
-            <span className="text-xl font-semibold text-white/70">円</span>
-          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={shown ? '残高を隠す' : '残高を表示'}
+            className={cx('num mt-3 flex w-full items-center gap-3 text-left font-bold tracking-tight', shown && now < 0 && 'text-rose-200')}
+          >
+            {shown ? (
+              <span className="flex items-baseline gap-1">
+                <span className="text-[52px] leading-none">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
+                <span className="text-xl font-semibold text-white/70">円</span>
+              </span>
+            ) : (
+              <span className="text-[44px] leading-[52px] tracking-[0.15em] text-white/80">••••••</span>
+            )}
+            <span className="ml-auto rounded-full bg-white/10 p-2 text-white/70 ring-1 ring-inset ring-white/15">
+              {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+            </span>
+          </button>
           <div className="mt-2.5 text-[12px] text-navy-100/80">{formatDateJa(data.balance.date > today ? data.balance.date : today)}の時点</div>
         </div>
       </section>
