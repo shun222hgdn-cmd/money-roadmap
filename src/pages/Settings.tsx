@@ -1,7 +1,8 @@
 import { CalendarCheck, Download, Flag, Landmark, LogOut, RotateCcw, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ExportBackupModal, useBackupImport } from '../components/BackupIO'
 import { BalanceForm } from '../components/BalanceForm'
+import { ResetFlow } from '../components/ResetFlow'
 import { Button, Field, Group, ListRow, Modal, MoneyInput, PageHeader, Segmented } from '../components/ui'
 import { formatDateJa, formatDateShort } from '../domain/dates'
 import { yen } from '../domain/money'
@@ -18,6 +19,8 @@ export function Settings() {
   const [end, setEnd] = useState(data.plan.endDate)
   const backup = useBackupImport(setPending, (errors) => alert(`読み込めませんでした:\n${errors.join('\n')}`))
   const close = () => setOpen(null)
+  const [resetOpen, setResetOpen] = useState(false)
+  const closeReset = useCallback(() => setResetOpen(false), [])
 
   return (
     <div className="space-y-6">
@@ -66,10 +69,19 @@ export function Settings() {
           icon={<RotateCcw size={15} />}
           danger
           label="すべて消して最初から"
-          onClick={() => confirm(synced ? 'すべての端末のデータを削除して最初からやり直しますか？（元に戻せません）' : 'すべてのデータを削除して最初からやり直しますか？（元に戻せません）') && replace(null, '初期化しました')}
+          onClick={() => setResetOpen(true)}
         />
       </Group>
 
+      <ResetFlow
+        open={resetOpen}
+        onClose={closeReset}
+        synced={synced}
+        onDone={() => {
+          setResetOpen(false)
+          replace(null, '初期化しました')
+        }}
+      />
       <ExportBackupModal open={open === 'export'} onClose={close} data={data} today={today} />
       <Modal open={open === 'balance'} onClose={close} title="残高を合わせる">
         <BalanceForm onDone={close} />
