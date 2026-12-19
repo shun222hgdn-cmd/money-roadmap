@@ -57,7 +57,7 @@ export function BalanceChart({ fc, height = 220 }: { fc: Forecast; height?: numb
 
   if (!cur) return null
   const shown = active !== null ? rows[active] : null
-  // ふきだしの横位置（％）。端では枠からはみ出さないよう寄せる
+  // ふきだしの横位置（％）。ふきだし自身も同じ割合だけ左へずらすので、端でも枠からはみ出さない
   const xPct = shown && box.current ? ((M.left + Y_W + ((active ?? 0) / Math.max(1, rows.length - 1)) * (box.current.clientWidth - M.left - Y_W - M.right)) / box.current.clientWidth) * 100 : 0
 
   return (
@@ -96,7 +96,7 @@ export function BalanceChart({ fc, height = 220 }: { fc: Forecast; height?: numb
         {shown && (
           <div
             className="pointer-events-none absolute top-0 z-10 rounded-xl bg-white/95 px-2.5 py-1 text-center text-[11px] whitespace-nowrap shadow-lg ring-1 ring-slate-200 backdrop-blur dark:bg-[#0f1828]/95 dark:ring-white/10"
-            style={{ left: `clamp(66px, ${xPct}%, calc(100% - 66px))`, transform: 'translateX(-50%)' }}
+            style={{ left: `${xPct}%`, transform: `translateX(-${xPct}%)` }}
           >
             <span className="text-slate-500 dark:text-slate-400">{formatMonthJa(shown.month)}末 </span>
             <b className={cx('num text-[13px]', shown.end < 0 && 'text-rose-600 dark:text-rose-400')}>{yen(shown.end)}</b>
