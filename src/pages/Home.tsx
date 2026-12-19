@@ -1,8 +1,7 @@
-import { RefreshCw, Wallet } from 'lucide-react'
+import { Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { BalanceChart } from '../components/BalanceChart'
-import { BalanceForm } from '../components/BalanceForm'
-import { Card, Modal, Notice, cx } from '../components/ui'
+import { Card, Notice, cx } from '../components/ui'
 import { formatDateJa } from '../domain/dates'
 import { yen } from '../domain/money'
 import { useApp } from '../state/store'
@@ -12,7 +11,6 @@ let revealed = false
 
 export function Home() {
   const { data, fc, today } = useApp()
-  const [balanceOpen, setBalanceOpen] = useState(false)
   const [shown, setShown] = useState(revealed)
   const toggle = () => {
     revealed = !shown
@@ -45,31 +43,23 @@ export function Home() {
               'radial-gradient(260px 220px at 92% -8%, rgba(125,160,214,0.28), transparent 70%), radial-gradient(260px 220px at 8% 115%, rgba(52,211,153,0.14), transparent 70%)',
           }}
         />
-                <div className="relative">
-          <div className="flex items-center justify-end gap-2">
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setBalanceOpen(true)
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/15 transition hover:bg-white/15 active:scale-95">
-              <RefreshCw size={12} />
-              残高を合わせる
-            </button>
-          </div>
-          <div
-            className={cx('num mt-3 flex w-full items-center gap-3 text-left font-bold tracking-tight text-white', shown && now < 0 && '!text-rose-200')}
-          >
+        <div className="relative flex min-h-[112px] flex-col justify-between gap-5">
+          <div className="text-[12px] font-medium tracking-wide text-white/55">{formatDateJa(data.balance.date > today ? data.balance.date : today)}の時点</div>
+          {/* 表示・非表示で高さが変わらないよう、数字の行は高さを固定 */}
+          <div className={cx('num flex h-[52px] items-end font-bold text-white', shown && now < 0 && '!text-rose-200')}>
             {shown ? (
-              <span className="flex items-baseline gap-1">
-                <span className="text-[52px] leading-none">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
-                <span className="text-xl font-semibold text-white/70">円</span>
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-[48px] leading-none tracking-[-0.03em]">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
+                <span className="text-lg font-semibold text-white/60">円</span>
               </span>
             ) : (
-              <span className="text-[44px] leading-[52px] tracking-[0.15em] text-white/80">••••••</span>
+              <span className="flex items-center gap-2.5 pb-3">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <span key={i} className="h-3 w-3 rounded-full bg-white/75" />
+                ))}
+              </span>
             )}
           </div>
-          <div className="mt-2.5 text-[12px] text-navy-100/80">{formatDateJa(data.balance.date > today ? data.balance.date : today)}の時点</div>
         </div>
       </section>
 
@@ -112,10 +102,6 @@ export function Home() {
       <Card>
         <BalanceChart fc={fc} />
       </Card>
-
-      <Modal open={balanceOpen} onClose={() => setBalanceOpen(false)} title="残高を合わせる">
-        <BalanceForm onDone={() => setBalanceOpen(false)} />
-      </Modal>
     </div>
   )
 }
