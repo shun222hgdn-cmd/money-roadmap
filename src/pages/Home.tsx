@@ -36,16 +36,23 @@ export function Home() {
           }
         }}
         className="relative cursor-pointer select-none overflow-hidden rounded-[28px] outline-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] bg-gradient-to-br from-navy-600 via-navy-800 to-navy-950 p-6 text-white shadow-[0_20px_40px_-16px_rgba(13,29,54,0.7)] ring-1 ring-inset ring-white/10">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-navy-300/30 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="relative">
+        {/* 光の玉はぼかし(filter)を使わずグラデーションで描く。iPhoneで数字を書き換えたとき、ぼかしのせいで四角い跡が残るため */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(260px 220px at 92% -8%, rgba(125,160,214,0.28), transparent 70%), radial-gradient(260px 220px at 8% 115%, rgba(52,211,153,0.14), transparent 70%)',
+          }}
+        />
+                <div className="relative">
           <div className="flex items-center justify-end gap-2">
             <button
               onClick={(e) => {
                 e.stopPropagation()
                 setBalanceOpen(true)
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/15 backdrop-blur transition hover:bg-white/15 active:scale-95">
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/15 transition hover:bg-white/15 active:scale-95">
               <RefreshCw size={12} />
               残高を合わせる
             </button>
