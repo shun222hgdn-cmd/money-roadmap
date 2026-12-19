@@ -51,7 +51,7 @@ export function Home() {
             </button>
           </div>
           <div
-            className={cx('num mt-3 flex w-full items-center gap-3 text-left font-bold tracking-tight', shown && now < 0 && 'text-rose-200')}
+            className={cx('num mt-3 flex w-full items-center gap-3 text-left font-bold tracking-tight text-white', shown && now < 0 && '!text-rose-200')}
           >
             {shown ? (
               <span className="flex items-baseline gap-1">

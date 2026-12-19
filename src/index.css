@@ -28,6 +28,13 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
+  /* スマホが自動でつけるリンク（電話番号など）の色を消す */
+  a[x-apple-data-detectors],
+  a[href^='tel:'] {
+    color: inherit !important;
+    text-decoration: none !important;
+    pointer-events: none;
+  }
   body {
     overscroll-behavior: none;
     @apply bg-[#f4f7fb] text-slate-900 antialiased dark:bg-[#0a101c] dark:text-slate-100;
