@@ -43,17 +43,19 @@ export function Home() {
               'radial-gradient(260px 220px at 92% -8%, rgba(125,160,214,0.28), transparent 70%), radial-gradient(260px 220px at 8% 115%, rgba(52,211,153,0.14), transparent 70%)',
           }}
         />
-        <div className="relative flex min-h-[112px] flex-col justify-between gap-5">
+        <div className="relative flex min-h-[112px] flex-col justify-between gap-3">
           <div className="text-[12px] font-medium tracking-wide text-white/55">{formatDateJa(data.balance.date > today ? data.balance.date : today)}の時点</div>
-          {/* 表示・非表示で高さが変わらないよう、数字の行は高さを固定 */}
-          <div className={cx('num flex h-[52px] items-end font-bold text-white', shown && now < 0 && '!text-rose-200')}>
+          {/* 表示・非表示で高さが変わらないよう、数字の行は高さを固定。
+              iPhoneでは「,」の下の部分が枠の外にはみ出すと、隠したときに消し残りが出るので、
+              行の高さに余裕を持たせて文字を枠の中に収め、行ごと独立して描き直させる */}
+          <div className={cx('num flex h-[60px] items-end overflow-hidden font-bold text-white [transform:translateZ(0)]', shown && now < 0 && '!text-rose-200')}>
             {shown ? (
               <span className="flex items-baseline gap-1.5">
-                <span className="text-[48px] leading-none tracking-[-0.03em]">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
+                <span className="text-[48px] leading-[1.25] tracking-[-0.03em]">{now < 0 ? '−' : ''}{Math.abs(Math.round(now)).toLocaleString('ja-JP')}</span>
                 <span className="text-lg font-semibold text-white/60">円</span>
               </span>
             ) : (
-              <span className="flex items-center gap-2.5 pb-3">
+              <span className="flex items-center gap-2.5 pb-[18px]">
                 {Array.from({ length: 6 }, (_, i) => (
                   <span key={i} className="h-3 w-3 rounded-full bg-white/75" />
                 ))}
