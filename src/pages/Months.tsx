@@ -153,7 +153,7 @@ function MonthCard({ m, max, open, onToggle, onForm, current }: { m: MonthSummar
                     <input
                       type="date"
                       aria-label="この月の日付"
-                      className="field w-36 !py-1.5 text-sm"
+                      className="field w-40 !py-1.5"
                       value={edit.date}
                       min={dateInMonth(m.month, 1)}
                       max={endOfMonth(m.month)}

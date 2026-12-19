@@ -21,8 +21,15 @@
   html {
     -webkit-tap-highlight-color: transparent;
     font-feature-settings: 'palt';
+    /* スマホで画面がびよーんと引っ張られて、下のタブごと動かないように */
+    overscroll-behavior: none;
+    /* ダブルタップでの拡大を止める */
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
   body {
+    overscroll-behavior: none;
     @apply bg-[#f4f7fb] text-slate-900 antialiased dark:bg-[#0a101c] dark:text-slate-100;
     /* 上からうっすら紺の光が差す背景（色は今のまま） */
     background-image: radial-gradient(120% 60% at 50% -10%, rgba(49, 87, 143, 0.12), transparent 60%);
@@ -40,6 +47,7 @@
   textarea {
     font-size: 16px; /* iOS のズーム防止 */
   }
+
 }
 
 @utility card {
