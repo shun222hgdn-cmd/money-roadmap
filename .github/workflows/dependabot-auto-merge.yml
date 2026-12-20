@@ -1,0 +1,38 @@
+# Dependabot の更新を自動で取り込む。
+# 1) テストとビルドが通ったら  2) 小さな更新（パッチ・マイナー）か脆弱性の修正なら
+# main に取り込み、そのまま公開の手順を動かす。大きな更新（メジャー）は人が確認するまで待つ。
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check-and-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Merge and deploy
+        if: steps.meta.outputs.update-type != 'version-update:semver-major' || steps.meta.outputs.alert-state != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr merge "$PR" --squash --delete-branch
+          # GITHUB_TOKEN での取り込みは公開の手順を自動では起こさないので、明示的に動かす
+          gh workflow run pages.yml --ref main
