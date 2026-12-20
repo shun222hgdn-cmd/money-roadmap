@@ -1,6 +1,7 @@
 # Dependabot の更新を自動で取り込む。
 # 1) テストとビルドが通ったら  2) 小さな更新（パッチ・マイナー）か脆弱性の修正なら
-# main に取り込み、そのまま公開の手順を動かす。大きな更新（メジャー）は人が確認するまで待つ。
+# main に取り込み、そのまま公開の手順を動かす。
+# アプリの部品の大きな更新（メジャー）だけは、人が確認するまで待つ。
 name: Dependabot auto-merge
 
 on: pull_request
@@ -28,7 +29,14 @@ jobs:
         uses: dependabot/fetch-metadata@v3
 
       - name: Merge and deploy
-        if: steps.meta.outputs.update-type != 'version-update:semver-major' || steps.meta.outputs.alert-state != ''
+        # 取り込む条件（どれか1つ）:
+        #   ・メジャー以外の更新
+        #   ・脆弱性の修正
+        #   ・GitHub Actions の部品（公開手順だけでアプリの動きに関係しないので、メジャーも自動）
+        if: >-
+          steps.meta.outputs.update-type != 'version-update:semver-major' ||
+          steps.meta.outputs.alert-state != '' ||
+          steps.meta.outputs.package-ecosystem == 'github_actions'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.html_url }}
